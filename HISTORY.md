@@ -110,14 +110,53 @@ baseline that misses systematic errors.
 - New Anthropic key added to the environment (funded by Casper); it takes effect in a new
   session. Runs are now archived per run in `archive/`. `HANDOFF.md` briefs the next session.
 
+### December 3 (second session): finish line, review inside episodes, direction
+
+Spend this session: $24.49 recorded (about $14 Anthropic and $10 OpenAI; the split is estimated). No config cap was reached.
+
+- Keys: Haiku 5.5, Sonnet 5.5, gpt-4.1-mini and gpt-4.1 all answered at the start. OpenAI
+  credits ran out later in the session ("You have no credits remaining"); one-line test calls
+  still pass, real runs fail.
+- Target run: Sonnet review complete (317 actions, $5.68 for the 280 new) and feedback replay
+  complete (35 flagged states, $0.52). At its 6 wrong-ID states the concern gives 88% right
+  calls.
+- Haiku pooled over train, test and target, 19 own errors (12 wrong IDs, 7 misreadings):
+  action samples disagree on 6 of 12 and 0 of 7; same-model review flags 12 of 12 and 2 of 7;
+  Sonnet flags 12 of 12 and 6 of 7. Each flags about 6% of 612 right actions. Replay at the 12
+  wrong-ID states: nothing added 5% right, told to check 35%, concern shown 86% (66 to 100).
+- Plain-agent baseline rerun (`configs/s0.yaml`, `runs/train/s0`): 144 episodes, pass rate
+  0.854, $3.47. Against s3-n10 on the same tasks: +0.042 (-0.014 to +0.104).
+- Five-sample result rebuilt with `scripts/subsample.py` (first n proposals of each decision).
+  Haiku train and test at the action: 1 of 8 errors flagged with five samples, 2 of 8 with
+  ten. gpt-4.1-mini: 8 of 31 and 10 of 31.
+- Weaker agent, Sonnet audit ($0.83): 31 misreadings, 0 wrong IDs, 10 benchmark errors.
+  Against the gpt-4.1 audit: category agreement 0.34, agent-or-not 0.76 (kappa 0.17).
+  Sonnet review ($3.06) flags 28 of 31 misreadings and 18% of right actions; same model 22 of
+  31 and 28%; action samples 10 of 31 and 12%.
+- Weaker agent replays: control (25 states) and feedback from Sonnet (54 states) are complete.
+  At 28 flagged misreadings the concern gives 28% right calls, 48% pauses, 19% the same wrong
+  call. Verify (18 of 25 states) and feedback from the same model (45 of 58) are INCOMPLETE:
+  the rest failed on OpenAI rate limits and then credits. Rerun both; the script rewrites the
+  whole file.
+- Review inside full episodes: built (`review.py`, `agent.py`, `review_model` in the config,
+  `scripts/inepisode.py`, configs `r0-mini`, `r1-mini-same`, `r1-mini-sonnet`). The runs under
+  `runs/inepisode` are INCOMPLETE: 53 of 288, 47 of 288 and 91 of 216 episodes when the OpenAI
+  credits ran out. No pass-rate result. Interruptions so far: 0.26 per episode (same model),
+  0.52 (Sonnet). Resume each with `run.py configs/<name>.yaml --out runs/inepisode --resume
+  --workers 2`; about $25 of OpenAI credit, plus about $9 of Anthropic for the Sonnet arm.
+- Meeting document: version 3 uploaded as a new Google Doc because of new figures, id
+  `18uz_lBVcQbhxnkSeCmUG-gyoxKFZX9uzf58EXPbC4Bk`, built by `meeting/build_doc.py`. Version 2
+  carries a note pointing to it. It ends with the direction after the report and the questions
+  for Prof. Cohen.
+- No meeting with Prof. Cohen after November 20 is recorded in Wispr Flow.
+
 ## Open items
 
-1. Finish on the Anthropic key: `scripts/review.py runs/target/s3-target --model
-   claude-sonnet-5-5`, then `scripts/intervene.py ... --intervention feedback` on the target
-   run.
-2. Weaker agent (gpt-4.1-mini): audit with the same annotator as the other runs (Sonnet 5.5),
-   then `scripts/signals.py` and the replays.
-3. Run the review inside full episodes; measure pass rate and interruptions.
-4. Add the human as the step after the review.
-5. Hand-label a sample of the audit.
+1. Top up OpenAI, then finish the three `runs/inepisode` arms and rerun the two incomplete
+   replays on `runs/mini/s3-n10-mini` (verify, feedback from gpt-4.1-mini).
+2. Hand-label a sample of the audit, the weaker agent first. `audit-manual.jsonl` was never
+   committed.
+3. Add the human as the step after the review.
+4. Review with parts of the context removed, then a second reviewer with a different view.
+5. Pilot 10 tasks of the tau2 banking domain.
 6. Write the progress report.

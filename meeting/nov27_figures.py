@@ -1,7 +1,9 @@
-"""Figures for the Nov 27 meeting, drawn from the runs under runs/ (not hard-coded).
+"""Figures for the meeting document, drawn from the runs under runs/ (not hard-coded).
 Run: uv run --group plots python meeting/nov27_figures.py
 Needs the audits (scripts/audit.py), reviews (scripts/review.py) and replays
-(scripts/intervene.py) of the train and test runs. Writes meeting/nov27-*.png.
+(scripts/intervene.py) of the train, test, target and weaker-agent runs, and the in-episode
+runs under runs/inepisode. Writes meeting/nov27-*.png (first meeting document) and
+meeting/dec3-*.png (added December 3).
 """
 
 import json
@@ -19,8 +21,10 @@ HERE = Path(__file__).parent
 sys.path.insert(0, str(HERE.parent / "scripts"))
 
 from calibrate import labelled
+from inepisode import paired_difference, summary
 from pilot import decisions
 from signals import rows_of, signals
+from subsample import summary as subsample_summary
 
 from swarm_uncertainty.calibration import certainty
 from swarm_uncertainty.signals import AGENT_KINDS
@@ -45,6 +49,14 @@ ANNOTATOR = "claude-sonnet-5-5"
 RUNS = Path("runs")
 UNSELECTED = [RUNS / "train/s3-n10", RUNS / "test/s3-n10-test"]
 ALL = [*UNSELECTED, RUNS / "target/s3-target", RUNS / "target/s4-target"]
+HAIKU = [*UNSELECTED, RUNS / "target/s3-target"]
+MINI = RUNS / "mini/s3-n10-mini"
+MINI_MODEL = "gpt-4.1-mini-2025-04-14"
+EPISODE_ARMS = {
+    "r0-mini": "No review",
+    "r1-mini-same": "Review by the\nsame model",
+    "r1-mini-sonnet": "Review by a\nstronger model",
+}
 
 
 def bucket(c: float) -> str:
@@ -169,6 +181,176 @@ def replay_figure() -> None:
     fig.savefig(HERE / "nov27-4-replay.png")
 
 
+def kinds_figure() -> None:
+    """Share of each kind of error each signal flags, for both agents, and the false alarms."""
+    panels = [
+        ("Haiku 5.5:\nwrong item ID", HAIKU, "slip", "claude-haiku-5-5"),
+        ("Haiku 5.5:\nmisread request or policy", HAIKU, "misreading", "claude-haiku-5-5"),
+        ("gpt-4.1-mini:\nmisread request or policy", [MINI], "misreading", MINI_MODEL),
+        ("Haiku 5.5:\nright actions", HAIKU, "right", "claude-haiku-5-5"),
+        ("gpt-4.1-mini:\nright actions", [MINI], "right", MINI_MODEL),
+    ]
+    labels = ["Samples\ndisagree", "Review,\nsame model", "Review,\nstronger model"]
+    fig, axes = plt.subplots(1, 5, figsize=(17, 4.6), sharey=True)
+    for ax, (title, runs, kind, same) in zip(axes, panels, strict=True):
+        rows = [r for run in runs for r in rows_of(run, ANNOTATOR)]
+        rows = [r for r in rows if r["kind"] == kind and {same, ANNOTATOR} <= set(r["reviews"])]
+        hits = [
+            sum(r["action_certainty"] < 1 for r in rows),
+            sum(r["reviews"][same]["review"] != "sound" for r in rows),
+            sum(r["reviews"][ANNOTATOR]["review"] != "sound" for r in rows),
+        ]
+        bars = ax.bar(labels, [h / len(rows) for h in hits], color=[LIGHT, NAVY, RED], width=0.65)
+        ax.bar_label(bars, labels=[f"{h} of {len(rows)}" for h in hits], padding=3, fontsize=13)
+        ax.set_title(title, fontsize=14)
+        ax.set_ylim(0, 1.12)
+        ax.tick_params(axis="x", labelsize=11)
+        ax.yaxis.set_major_formatter(lambda v, _: f"{v:.0%}")
+    axes[0].set_ylabel("share flagged")
+    fig.suptitle(
+        "What each signal flags, by kind of error (first three) and on right actions (last two)",
+        fontweight="bold",
+        fontsize=16,
+    )
+    fig.tight_layout()
+    fig.savefig(HERE / "dec3-1-kinds.png")
+
+
+def replay_rows(run: Path, arm: str, kind: str) -> list[dict]:
+    with (run / f"intervene-{arm}.jsonl").open() as handle:
+        return [row for row in map(json.loads, handle) if row["kind"] == kind]
+
+
+def replays_figure() -> None:
+    """Fixed-state replays for each agent's main kind of error: right call, pause, wrong call."""
+    panels = [
+        (
+            "Haiku 5.5, wrong item ID",
+            HAIKU,
+            "slip",
+            {
+                "control": "Nothing\nadded",
+                "verify": "Told to\ncheck",
+                "feedback-claude-haiku-5-5": "Concern from\nthe same model",
+            },
+        ),
+        (
+            "gpt-4.1-mini, misread request or policy",
+            [MINI],
+            "misreading",
+            {
+                "control": "Nothing\nadded",
+                "verify": "Told to\ncheck",
+                f"feedback-{MINI_MODEL}": "Concern from\nthe same model",
+                f"feedback-{ANNOTATOR}": "Concern from a\nstronger model",
+            },
+        ),
+    ]
+    parts = {"gold": ("right call", NAVY), "holds": ("asks or looks up", LIGHT)}
+    fig, axes = plt.subplots(1, 2, figsize=(14, 4.8), sharey=True, width_ratios=[3, 4])
+    for ax, (title, runs, kind, arms) in zip(axes, panels, strict=True):
+        names = []
+        for i, (arm, label) in enumerate(arms.items()):
+            rows = [row for run in runs for row in replay_rows(run, arm, kind)]
+            bottom = 0.0
+            for outcome, (name, color) in parts.items():
+                share = sum(r["after"].count(outcome) / len(r["after"]) for r in rows) / len(rows)
+                ax.bar(
+                    i, share, bottom=bottom, color=color, width=0.6, label=name if i == 0 else None
+                )
+                if share >= 0.08:
+                    ax.text(
+                        i,
+                        bottom + share / 2,
+                        f"{share:.0%}",
+                        ha="center",
+                        va="center",
+                        color="white" if color == NAVY else "black",
+                    )
+                bottom += share
+            names.append(f"{label}\n({len(rows)} cases)")
+        ax.set_xticks(range(len(arms)), names, fontsize=12)
+        ax.set_title(title, fontsize=15)
+        ax.set_ylim(0, 1)
+        ax.yaxis.set_major_formatter(lambda v, _: f"{v:.0%}")
+    axes[0].set_ylabel("share of 10 fresh samples per case")
+    axes[0].legend(loc="upper left")
+    fig.suptitle(
+        "The agent's next step at its own errors, replayed", fontweight="bold", fontsize=16
+    )
+    fig.tight_layout()
+    fig.savefig(HERE / "dec3-2-replays.png")
+
+
+def samples_figure() -> None:
+    """Errors and right actions flagged by any disagreement among the first 3, 5 or 10 samples."""
+    sizes = (3, 5, 10)
+    panels = [("Haiku 5.5 (training and held-out tasks)", UNSELECTED), ("gpt-4.1-mini", [MINI])]
+    fig, axes = plt.subplots(1, 2, figsize=(12, 4.4), sharey=True)
+    for ax, (title, runs) in zip(axes, panels, strict=True):
+        records = labelled([r for run in runs for r in decisions(run, ANNOTATOR)], "action")
+        stats = [subsample_summary(records, n) for n in sizes]
+        for offset, key, total, color, name in (
+            (-0.2, "flagged_wrong", "wrong", NAVY, "agent's own errors"),
+            (0.2, "flagged_right", "right", GREY, "right actions"),
+        ):
+            bars = ax.bar(
+                [i + offset for i in range(len(sizes))],
+                [s[key] / s[total] for s in stats],
+                width=0.38,
+                color=color,
+                label=name,
+            )
+            ax.bar_label(
+                bars, labels=[f"{s[key]} of {s[total]}" for s in stats], padding=3, fontsize=12
+            )
+        ax.set_xticks(range(len(sizes)), [f"first {n}" for n in sizes])
+        ax.set_title(title, fontsize=15)
+        ax.set_ylim(0, 0.6)
+        ax.yaxis.set_major_formatter(lambda v, _: f"{v:.0%}")
+    axes[0].set_ylabel("flagged by any disagreement")
+    axes[0].legend(loc="upper left")
+    fig.supxlabel("samples of the action used", fontsize=15)
+    fig.tight_layout()
+    fig.savefig(HERE / "dec3-3-samples.png")
+
+
+def episodes_figure() -> None:
+    """Pass rate and interruptions with the review inside full episodes (weaker agent)."""
+    runs = [RUNS / "inepisode" / name for name in EPISODE_ARMS]
+    stats = [summary(run) for run in runs]
+    fig, axes = plt.subplots(1, 2, figsize=(12, 4.6))
+    ax = axes[0]
+    bars = ax.bar(
+        list(EPISODE_ARMS.values()),
+        [s["pass_rate"] for s in stats],
+        color=[GREY, NAVY, RED],
+        width=0.6,
+    )
+    ax.bar_label(
+        bars, labels=[f"{s['pass_rate']:.3f}\n({s['episodes']} episodes)" for s in stats], padding=3
+    )
+    ax.set(ylim=(0, 1), ylabel="pass rate", title="Pass rate")
+    ax = axes[1]
+    names, diffs, lows, highs = [], [], [], []
+    for run, label in list(zip(runs, EPISODE_ARMS.values(), strict=True))[1:]:
+        diff, lo, hi, pairs, _ = paired_difference(runs[0], run)
+        names.append(f"{label}\n({pairs} matched episodes)")
+        diffs.append(diff)
+        lows.append(diff - lo)
+        highs.append(hi - diff)
+    ax.bar(names, diffs, color=[NAVY, RED], width=0.5)
+    ax.errorbar(names, diffs, yerr=[lows, highs], fmt="none", color="black", capsize=6)
+    for i, d in enumerate(diffs):
+        ax.text(i + 0.3, d, f"{d:+.3f}", va="center")
+    ax.axhline(0, color="black", lw=1)
+    ax.set(ylabel="change in pass rate", title="Change from no review (95% interval)")
+    ax.tick_params(axis="x", labelsize=12)
+    fig.suptitle("gpt-4.1-mini with the review inside the episode", fontweight="bold", fontsize=16)
+    fig.tight_layout()
+    fig.savefig(HERE / "dec3-4-episodes.png")
+
+
 def box(ax, x, y, w, h, text, *, fill="white", dashed=False, bold=False):
     from matplotlib.patches import FancyBboxPatch
 
@@ -285,3 +467,8 @@ if __name__ == "__main__":
     sources_figure()
     signals_figure()
     replay_figure()
+    kinds_figure()
+    replays_figure()
+    samples_figure()
+    if all((RUNS / "inepisode" / name / "episodes.jsonl").exists() for name in EPISODE_ARMS):
+        episodes_figure()
