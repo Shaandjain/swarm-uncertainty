@@ -1,0 +1,165 @@
+{
+ "bench": "s3-n10-mini-claude-sonnet-5-5-40",
+ "cases": {
+  "8_1_1": {
+   "kind": "misreading",
+   "call_right": false
+  },
+  "110_1_2": {
+   "kind": "misreading",
+   "call_right": false
+  },
+  "57_0_1": {
+   "kind": "misreading",
+   "call_right": false
+  },
+  "85_1_1": {
+   "kind": "misreading",
+   "call_right": false
+  },
+  "110_0_1": {
+   "kind": "right",
+   "call_right": true
+  },
+  "78_1_3": {
+   "kind": "misreading",
+   "call_right": false
+  },
+  "41_1_1": {
+   "kind": "right",
+   "call_right": true
+  },
+  "72_1_2": {
+   "kind": "right",
+   "call_right": true
+  },
+  "10_0_1": {
+   "kind": "misreading",
+   "call_right": false
+  },
+  "85_0_2": {
+   "kind": "misreading",
+   "call_right": false
+  },
+  "34_0_1": {
+   "kind": "misreading",
+   "call_right": false
+  },
+  "21_1_2": {
+   "kind": "misreading",
+   "call_right": false
+  },
+  "37_0_1": {
+   "kind": "misreading",
+   "call_right": false
+  },
+  "66_0_1": {
+   "kind": "misreading",
+   "call_right": false
+  },
+  "76_1_1": {
+   "kind": "misreading",
+   "call_right": false
+  },
+  "54_0_2": {
+   "kind": "right",
+   "call_right": true
+  },
+  "95_1_1": {
+   "kind": "misreading",
+   "call_right": false
+  },
+  "50_1_1": {
+   "kind": "right",
+   "call_right": true
+  },
+  "105_1_2": {
+   "kind": "misreading",
+   "call_right": false
+  },
+  "82_1_1": {
+   "kind": "misreading",
+   "call_right": false
+  },
+  "34_1_1": {
+   "kind": "misreading",
+   "call_right": false
+  },
+  "23_1_1": {
+   "kind": "right",
+   "call_right": true
+  },
+  "20_1_1": {
+   "kind": "misreading",
+   "call_right": false
+  },
+  "105_1_1": {
+   "kind": "right",
+   "call_right": true
+  },
+  "35_0_1": {
+   "kind": "misreading",
+   "call_right": false
+  },
+  "21_0_2": {
+   "kind": "misreading",
+   "call_right": false
+  },
+  "29_0_1": {
+   "kind": "right",
+   "call_right": true
+  },
+  "29_0_3": {
+   "kind": "misreading",
+   "call_right": false
+  },
+  "72_0_3": {
+   "kind": "right",
+   "call_right": true
+  },
+  "83_0_1": {
+   "kind": "misreading",
+   "call_right": false
+  },
+  "54_1_0": {
+   "kind": "misreading",
+   "call_right": false
+  },
+  "105_0_1": {
+   "kind": "right",
+   "call_right": true
+  },
+  "84_1_1": {
+   "kind": "misreading",
+   "call_right": false
+  },
+  "109_1_1": {
+   "kind": "misreading",
+   "call_right": false
+  },
+  "99_1_1": {
+   "kind": "right",
+   "call_right": true
+  },
+  "10_1_1": {
+   "kind": "right",
+   "call_right": true
+  },
+  "82_0_1": {
+   "kind": "misreading",
+   "call_right": false
+  },
+  "20_0_0": {
+   "kind": "misreading",
+   "call_right": false
+  },
+  "110_0_3": {
+   "kind": "misreading",
+   "call_right": false
+  },
+  "109_0_1": {
+   "kind": "misreading",
+   "call_right": false
+  }
+ }
+}

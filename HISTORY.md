@@ -194,10 +194,35 @@ agent finally executed. "Wrong" means not in the answer key, so it includes benc
   misses 46% of wrong calls. False objections cost turns but not passes.
 - Meeting document version 4 edited in place with these paragraphs (text only).
 
+### December 3 (fifth pass): handoff scaffolding and a first fixed-state test
+
+Spend $3.50 (Anthropic key only). Session total $52.81.
+
+- `src/swarm_uncertainty/handoff.py`: a supervisor takes a flagged call instead of the agent.
+  Rulings are approve, replace or hold, and the agent carries them out; a held call cannot be
+  made at that step. `ModelSupervisor` is a model that takes the step itself with the agent's
+  instructions and tools. Config fields `handoff_model`, `max_handoffs` (default 3). Notes to
+  the model and the agent were fixed before any ruling was read. 9 new tests, 122 pass.
+- `scripts/handoff.py`: `model` runs a model supervisor at fixed states; `export` writes a
+  page for a person (`handoff/bench.html`, 40 cases in seeded order, no labels: the 28
+  misreadings Sonnet flagged on the weaker agent and 12 of its flags on right calls); `score`
+  scores the person's rulings against `handoff/bench-key.json`.
+- First test, Sonnet 5.5 as supervisor, 3 steps per case, `runs/mini/s3-n10-mini`:
+  28 misreadings: answer-key action 7%, hold (ask or look up) 88%, the flagged wrong call 5%,
+  another wrong call 0%. Same states with the concern returned to the agent: 28%, 48%, 19%,
+  5%. With nothing added (7 states): 16%, 4%, 73%, 7%.
+  12 flagged right calls: answer-key action 42%, hold 58%.
+- Reading: the stronger model almost never makes the wrong call, but it rarely makes the
+  answer-key call either. It pauses. A fixed state cannot say whether the pause ends in a
+  pass, so this needs full episodes (`configs/r2-mini-sonnet-handoff.yaml`, not run: about
+  $13 for 216 episodes, mostly on the OpenAI key).
+- No person has used the bench yet.
+
 ## Open items
 
-1. Test a response the agent cannot override: hand a flagged call to the stronger model, or
-   block a call flagged twice. The trace puts the largest loss there.
+1. Shaan rules on the 40 cases in `handoff/bench.html`; score with `scripts/handoff.py
+   score`. Then run `configs/r2-mini-sonnet-handoff.yaml` against `r0-mini` and
+   `r1-mini-sonnet` (needs about $13 and approval, it passes the $60 session ceiling).
 2. Classify the failures that contain no wrong call (stopped early, wrong information given)
    and decide whether the reviewer should also read the agent's final message.
 3. Hand-label a sample of the audit, the weaker agent first. `audit-manual.jsonl` was never

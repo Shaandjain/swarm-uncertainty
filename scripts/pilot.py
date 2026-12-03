@@ -34,6 +34,7 @@ def outcome_summary(run: Path) -> None:
         + e["user_cost_usd"]
         + e["sample_cost_usd"]
         + e.get("review_cost_usd", 0.0)
+        + e.get("handoff_cost_usd", 0.0)
         for e in eps
     ]
     print(f"{run.name}: {len(eps)} episodes over {len(by_task)} tasks")

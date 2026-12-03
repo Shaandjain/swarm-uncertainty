@@ -57,6 +57,7 @@ def describe(run: Path) -> str:
         + e["user_cost_usd"]
         + e["sample_cost_usd"]
         + e.get("review_cost_usd", 0.0)
+        + e.get("handoff_cost_usd", 0.0)
         for e in episodes
     )
     extras = sorted(

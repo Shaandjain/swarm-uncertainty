@@ -140,6 +140,7 @@ def main() -> int:
                 + result.user_cost_usd
                 + result.sample_cost_usd
                 + result.review_cost_usd
+                + result.handoff_cost_usd
             )
             spent += cost
             print(
