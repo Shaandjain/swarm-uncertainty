@@ -1,4 +1,4 @@
-# weaker agent (gpt-4.1-mini), one sample, full episodes: each write or transfer is reviewed by a stronger model before it is sent.
+# weaker agent (gpt-4.1-mini), one sample, full episodes: each write or transfer is reviewed by a stronger model before it is sent. three attempts per task, to keep the session under its budget.
 name: r1-mini-sonnet
 domain: retail
 split: train
@@ -13,7 +13,7 @@ worker_models:
 user_model: gpt-4.1-2025-04-14
 review_model: "claude-sonnet-5-5"
 temperature: 1.0
-trials: 4
+trials: 3
 max_escalations_per_task: 3
-spend_cap_usd: 12
+spend_cap_usd: 16
 seed: 0
