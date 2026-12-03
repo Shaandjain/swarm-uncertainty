@@ -385,10 +385,10 @@ p(
 )
 p("What I still have to find out, in the order that would change the thesis most:")
 b(
-    "Why detection does not become passes. I will trace the interrupted episodes to see how "
-    "often the flagged call was an error, what the agent did, and how the episode ended. If "
-    "the agent cannot use a concern about a misreading, the flagged decision has to go to "
-    "someone else, a stronger model or a human, which is the intervention in the proposal."
+    "Whether a response the agent cannot override turns detection into passes. The trace "
+    "shows the agent executes about 40% of the wrong calls the reviewer objects to. I will "
+    "send the flagged decision to someone else, a stronger model or a human, which is the "
+    "intervention in the proposal, and compare it with returning a concern."
 )
 b(
     "Whether the reviewer's catches survive human labels. I will hand-label a sample of the "
