@@ -171,11 +171,35 @@ the two replays). Session total $49.31. No config cap was reached in any invocat
 - Meeting document: version 4, id `1afpM00WfWke7YGI6LtzuONWpDH8E9KMJotcvUv4dDOg`. Versions 2
   and 3 carry a note pointing to it.
 
+### December 3 (fourth pass): trace of the interrupted episodes
+
+No model calls, no spend. `scripts/trace.py` re-labels every decision in `runs/inepisode`
+against the answer-key actions still unused and follows each interruption to the call the
+agent finally executed. "Wrong" means not in the answer key, so it includes benchmark errors.
+
+- Failures without a wrong call: no review, 52 of 113 failed episodes (46%) had every call in
+  the answer key; 48 of 105 with the same-model reviewer, 36 of 72 with Sonnet. A reviewer of
+  calls cannot reach these.
+- Reviewer objections in the episodes: same model 54% of wrong calls (59 of 109) and 33% of
+  right calls (81 of 245); Sonnet 81% (66 of 81) and 17% (32 of 192).
+- After an objection to a wrong call the agent finally executed the same wrong call in 23 of
+  59 (same model) and 27 of 66 (Sonnet); a call in the answer key in 21 and 25, passing 15 of
+  21 and 20 of 25; another wrong call in 9 and 7. Episodes passed 41% and 50%, against 44%
+  and 43% for the same tasks and attempts without review.
+- After an objection to a right call the agent executed it anyway in 70 of 81 and 26 of 32;
+  those episodes passed 74% and 69%, against 54% and 52% without review. That gap is
+  selection, not an effect of the review.
+- Reading: the gain is lost in three places. Half of failures are outside what the reviewer
+  sees, the agent overrides about 40% of correct objections, and the same-model reviewer
+  misses 46% of wrong calls. False objections cost turns but not passes.
+- Meeting document version 4 edited in place with these paragraphs (text only).
+
 ## Open items
 
-1. Trace the interrupted episodes under `runs/inepisode`: was the flagged call an error, what
-   did the agent do, how did the episode end.
-2. Test handing a flagged decision to the stronger model instead of returning a concern.
+1. Test a response the agent cannot override: hand a flagged call to the stronger model, or
+   block a call flagged twice. The trace puts the largest loss there.
+2. Classify the failures that contain no wrong call (stopped early, wrong information given)
+   and decide whether the reviewer should also read the agent's final message.
 3. Hand-label a sample of the audit, the weaker agent first. `audit-manual.jsonl` was never
    committed.
 4. Add the human as the step after the review.

@@ -293,17 +293,40 @@ p(
     "cost $0.030 without review, $0.036 with the same model and $0.058 with Sonnet 5.5."
 )
 p(
-    "So the reviewer detects the errors offline, but returning its concern to this agent does "
-    "not turn into more passed tasks. I see three possible reasons and have not yet separated "
-    "them: the agent repeats its call about four times in ten, a pause puts a question to a "
-    "simulated customer who may not hold the answer, and the reviewer also flags 18% to 28% of "
-    "right actions."
+    "I traced every interruption through its stored episode to see why. A call counts as "
+    "wrong here when it does not match the answer key, which includes the benchmark's own "
+    "errors. Three things explain the small effect."
+)
+p(
+    "First, about half of the failures contain no wrong call. Without review 113 of 288 "
+    "episodes failed, and in 52 of them (46%) every call the agent made was in the answer "
+    "key. The agent stopped early or told the customer something wrong. A reviewer that reads "
+    "calls cannot reach these."
+)
+p(
+    "Second, the agent often executes the wrong call anyway. The same-model reviewer objected "
+    "to 59 wrong calls and the stronger reviewer to 66. The agent's next step was usually a "
+    "pause, but once the pause was over it executed the same wrong call in 23 of 59 and 27 of "
+    "66 cases, about 40%. It switched to a call in the answer key in 21 and 25 cases, and "
+    "those episodes passed 15 of 21 and 20 of 25 times. The episodes behind these "
+    "interruptions passed 41% and 50% of the time, against 44% and 43% for the same tasks "
+    "without review."
+)
+p(
+    "Third, the same-model reviewer misses half of what it is shown. It called 50 of 109 wrong "
+    "calls sound. The stronger reviewer called 15 of 81 sound."
+)
+p(
+    "Objections to right calls did little harm to outcomes. The agent executed the right call "
+    "anyway in 70 of 81 and 26 of 32 cases, and those episodes passed no less often than the "
+    "same tasks without review. Their cost is the extra turns."
 )
 
 h("What this does not yet show (updated)")
 b(
-    "Why the review does not raise the pass rate in full episodes. The stored episodes can "
-    "answer this and I have not yet traced them."
+    "Whether a different response to an objection works better. The trace shows where the "
+    "gain is lost, but I have not tested handing the flagged call to the stronger model, or "
+    "blocking it, instead of returning a concern."
 )
 b(
     "Whether the labels are right. All error kinds come from a model annotator, two model "
