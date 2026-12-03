@@ -133,7 +133,7 @@ Spend this session: $24.49 recorded (about $14 Anthropic and $10 OpenAI; the spl
   Against the gpt-4.1 audit: category agreement 0.34, agent-or-not 0.76 (kappa 0.17).
   Sonnet review ($3.06) flags 28 of 31 misreadings and 18% of right actions; same model 22 of
   31 and 28%; action samples 10 of 31 and 12%.
-- Weaker agent replays: control (25 states) and feedback from Sonnet (54 states) are complete.
+- Weaker agent replays (completed in the third pass, below): control (25 states) and feedback from Sonnet (54 states) are complete.
   At 28 flagged misreadings the concern gives 28% right calls, 48% pauses, 19% the same wrong
   call. Verify (18 of 25 states) and feedback from the same model (45 of 58) are INCOMPLETE:
   the rest failed on OpenAI rate limits and then credits. Rerun both; the script rewrites the
@@ -150,13 +150,35 @@ Spend this session: $24.49 recorded (about $14 Anthropic and $10 OpenAI; the spl
   for Prof. Cohen.
 - No meeting with Prof. Cohen after November 20 is recorded in Wispr Flow.
 
+### December 3 (third pass): full-episode runs and replays completed
+
+OpenAI was topped up by $25. Spend in this pass: $24.82 ($23.28 on the three arms, $1.54 on
+the two replays). Session total $49.31. No config cap was reached in any invocation.
+
+- Review inside full episodes, gpt-4.1-mini, 72 training tasks, all arms complete:
+  no review 288 episodes, pass rate 0.608; review by the same model 288, 0.635; review by
+  Sonnet 5.5 216, 0.667. Matched by task and attempt: same model +0.028 (95% interval -0.045
+  to +0.097), Sonnet +0.032 (-0.037 to +0.102). Neither is distinguishable from zero.
+- Interruptions per episode: 0.56 (same model, 41% of episodes), 0.51 (Sonnet, 39%). After
+  an interruption the agent paused 43% and 45% of the time, made the same call 41% and 37%,
+  and changed the call 16% and 18%. Cost per episode $0.030, $0.036 and $0.058.
+- Weaker-agent replays, now complete with no failed states. Verify, 7 misreadings: 20% right
+  calls (control 16%). Feedback from the same model, 22 misreadings: 20% right calls, 35%
+  pauses, 35% the same wrong call.
+- Reading: the reviewer detects the errors offline, but returning its concern to this agent
+  does not measurably raise the pass rate. Not yet separated: the agent repeating its call,
+  pauses the simulated customer cannot resolve, and flags on right actions.
+- Meeting document: version 4, id `1afpM00WfWke7YGI6LtzuONWpDH8E9KMJotcvUv4dDOg`. Versions 2
+  and 3 carry a note pointing to it.
+
 ## Open items
 
-1. Top up OpenAI, then finish the three `runs/inepisode` arms and rerun the two incomplete
-   replays on `runs/mini/s3-n10-mini` (verify, feedback from gpt-4.1-mini).
-2. Hand-label a sample of the audit, the weaker agent first. `audit-manual.jsonl` was never
+1. Trace the interrupted episodes under `runs/inepisode`: was the flagged call an error, what
+   did the agent do, how did the episode end.
+2. Test handing a flagged decision to the stronger model instead of returning a concern.
+3. Hand-label a sample of the audit, the weaker agent first. `audit-manual.jsonl` was never
    committed.
-3. Add the human as the step after the review.
-4. Review with parts of the context removed, then a second reviewer with a different view.
-5. Pilot 10 tasks of the tau2 banking domain.
-6. Write the progress report.
+4. Add the human as the step after the review.
+5. Review with parts of the context removed, then a second reviewer with a different view.
+6. Pilot 10 tasks of the tau2 banking domain.
+7. Write the progress report.

@@ -4,7 +4,7 @@ Google Docs only takes images at upload, so a version with new figures is built 
 uploaded as a new file. Figures come from meeting/nov27_figures.py; run that first. The numbers
 in the text are the printed output of scripts/signals.py, scripts/subsample.py,
 scripts/intervene.py, scripts/inepisode.py and scripts/pilot.py on the archived runs.
-Writes meeting/progress-and-plan-v3.docx.
+Writes meeting/progress-and-plan-v4.docx.
 """
 
 from pathlib import Path
@@ -260,9 +260,8 @@ p(
     "pause to ask or look something up, and 19% repeat the wrong call. The concern mostly stops "
     "the agent; it does not hand it the right answer. The fresh control arm covers different "
     "cases (7 misreadings, 16% right with nothing added), so the size of the gain in right "
-    "calls is uncertain. Two arms of this figure are incomplete because the OpenAI credits ran "
-    "out: told to check (18 of 25 flagged states done) and concern from the same model (17 of its 22 "
-    "flagged misreadings)."
+    "calls is uncertain. A concern from the same model does less: at the 22 misreadings it "
+    "flagged, 20% of samples make the right call, 35% pause and 35% repeat the wrong call."
 )
 p(
     "A flag on a right action costs a pause. The agent asks or looks something up in 61% of "
@@ -270,30 +269,42 @@ p(
     "(20 cases), where 7% of samples also switch to a wrong call."
 )
 
-h("Review inside full episodes (new, incomplete)")
+h("Review inside full episodes (new)")
 p(
     "The replay measures the next step, not whether the episode then passes. I built the "
     "review into the agent loop: each call that changes the database is reviewed before it is "
     "sent, a concern goes back to the agent, and the agent's next step is sent whatever it is. "
     "The reviewer speaks once about a given call, so the agent keeps the last word."
 )
+img("dec3-4-episodes.png", 6.3)
 p(
-    "I started three arms on the weaker agent: no review, review by the same model and review "
-    "by Sonnet 5.5. The OpenAI credits ran out at 53, 47 and 91 episodes of a planned 288, 288 "
-    "and 216. That is not enough to compare pass rates. On the episodes the arms share, the "
-    "95% intervals for the change in pass rate are -0.22 to +0.11 (same model, 47 episodes) "
-    "and -0.25 to +0.11 (stronger model, 37 episodes), and I draw no conclusion from them."
+    "I ran three arms on the weaker agent over the 72 training tasks: no review (288 "
+    "episodes), review by the same model (288) and review by Sonnet 5.5 (216). The pass rates "
+    "are 0.608, 0.635 and 0.667. Matched by task and attempt, the same-model review changes "
+    "the pass rate by +0.028 (95% interval -0.045 to +0.097) and the stronger review by +0.032 "
+    "(-0.037 to +0.102). Both intervals include zero. The runs rule out a gain above about 10 "
+    "points and a loss above about 4, and I cannot claim the review helps."
 )
 p(
-    "What the partial runs do show is the interruption rate. The stronger reviewer interrupted "
-    "0.52 times per episode, in 43% of episodes. After its 47 interruptions the agent made the "
-    "same call 21 times, paused 21 times and changed the call 5 times. The same-model reviewer "
-    "interrupted 0.26 times per episode. The stronger review cost $0.024 per episode on top of "
-    "$0.034. Finishing the three arms needs about $25 of OpenAI credit."
+    "The review is not free. The same-model reviewer interrupted 0.56 times per episode, in "
+    "41% of episodes, and the stronger reviewer 0.51 times, in 39%. After an interruption the "
+    "agent paused to ask or look something up 43% and 45% of the time, made the same call "
+    "again 41% and 37% of the time, and changed the call 16% and 18% of the time. An episode "
+    "cost $0.030 without review, $0.036 with the same model and $0.058 with Sonnet 5.5."
+)
+p(
+    "So the reviewer detects the errors offline, but returning its concern to this agent does "
+    "not turn into more passed tasks. I see three possible reasons and have not yet separated "
+    "them: the agent repeats its call about four times in ten, a pause puts a question to a "
+    "simulated customer who may not hold the answer, and the reviewer also flags 18% to 28% of "
+    "right actions."
 )
 
 h("What this does not yet show (updated)")
-b("Whether review inside the episode raises the pass rate. The runs are incomplete.")
+b(
+    "Why the review does not raise the pass rate in full episodes. The stored episodes can "
+    "answer this and I have not yet traced them."
+)
 b(
     "Whether the labels are right. All error kinds come from a model annotator, two model "
     "annotators agree poorly on the weaker agent, and no sample has been hand-labelled."
@@ -318,9 +329,9 @@ table(
         ("Plain agent, one sample (72 tasks, 2 attempts)", "144", "0.854"),
         ("Airline pilot", "60", "0.883"),
         ("Weaker agent (gpt-4.1-mini, 72 tasks, 2 attempts)", "144", "0.674"),
-        ("Weaker agent in full episodes, no review (incomplete)", "53 of 288", "not reported"),
-        ("Weaker agent, review by the same model (incomplete)", "47 of 288", "not reported"),
-        ("Weaker agent, review by Sonnet 5.5 (incomplete)", "91 of 216", "not reported"),
+        ("Weaker agent, one sample, no review (72 tasks, 4 attempts)", "288", "0.608"),
+        ("Weaker agent, review by the same model (4 attempts)", "288", "0.635"),
+        ("Weaker agent, review by Sonnet 5.5 (3 attempts)", "216", "0.667"),
     ]
 )
 
@@ -332,8 +343,9 @@ p(
     "of error I have. Which reviewer is needed depends on the kind: the same model is enough "
     "for wrong item IDs, and misreadings need a stronger one. What does not carry over is the "
     "fix. Showing the concern repairs a wrong item ID in 86% of samples, but turns a misreading "
-    "into a pause more often than into the right call. The results too thin to carry a "
-    "conclusion are listed in the section above."
+    "into a pause more often than into the right call. Inside full episodes neither reviewer "
+    "raised the weaker agent's pass rate by an amount I can measure. The results too thin to "
+    "carry a conclusion are listed in the section above."
 )
 p(
     "The definition I propose to commit to. Uncertainty belongs to a decision, not to an agent. "
@@ -350,9 +362,10 @@ p(
 )
 p("What I still have to find out, in the order that would change the thesis most:")
 b(
-    "Whether a pause becomes a pass. This needs the full-episode runs finished. If pauses do "
-    "not raise the pass rate, I have a signal with no working intervention for misreadings, "
-    "and the human step becomes the main question."
+    "Why detection does not become passes. I will trace the interrupted episodes to see how "
+    "often the flagged call was an error, what the agent did, and how the episode ended. If "
+    "the agent cannot use a concern about a misreading, the flagged decision has to go to "
+    "someone else, a stronger model or a human, which is the intervention in the proposal."
 )
 b(
     "Whether the reviewer's catches survive human labels. I will hand-label a sample of the "
@@ -414,9 +427,11 @@ p(
     "papers and project pages and I will check them again before citing them."
 )
 p(
-    "Recommendation. Keep one acting agent until the full-episode runs and the hand labels "
-    "are done. Then move the agent and reviewer to the banking domain, and make the reviewer "
-    "with a restricted view the first team experiment. The thesis claim becomes: which signal "
+    "Recommendation. Keep one acting agent until the hand labels are done and I know why "
+    "the review does not convert. The next intervention to test is handing a flagged decision "
+    "to the stronger model instead of returning a concern. Then move the agent and reviewer to "
+    "the banking domain, and make the reviewer with a restricted view the first team "
+    "experiment. The thesis claim becomes: which signal "
     "catches which kind of error, and what a second agent has to see to catch what the first "
     "cannot."
 )
@@ -468,9 +483,9 @@ b(
     "the negative result on asking the customer."
 )
 b(
-    "Limits and next steps (1.5 pages): sample size, annotator reliability, the unfinished "
-    "full-episode runs, and the direction above."
+    "Limits and next steps (1.5 pages): sample size, annotator reliability, the null "
+    "result in full episodes, and the direction above."
 )
 
-doc.save(HERE / "progress-and-plan-v3.docx")
-print("wrote", HERE / "progress-and-plan-v3.docx")
+doc.save(HERE / "progress-and-plan-v4.docx")
+print("wrote", HERE / "progress-and-plan-v4.docx")
