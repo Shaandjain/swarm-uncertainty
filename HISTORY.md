@@ -97,6 +97,19 @@ Google Doc "MIE498: progress and plan (v2)" with figures from `meeting/nov27_fig
 Direction proposed: which signal identifies which kind of error, with self-consistency as the
 baseline that misses systematic errors.
 
+### December 3: weaker agent, archive and handoff
+
+- gpt-4.1-mini on the 72 training tasks: 144 episodes, pass rate 0.674, 150 scored actions,
+  41 wrong. Audit and reviews used OpenAI models because the Anthropic key had no credits.
+- Audit by gpt-4.1 (provisional): 31 misreadings, 6 wrong item IDs, 4 benchmark errors.
+- Review by the same model catches 5 of 6 wrong IDs and 18 of 31 misreadings and flags 26% of
+  right actions. Agreement between action samples catches 14 of 37 and flags 12%.
+- Annotators disagree: on the 15 wrong actions of the Haiku train run, gpt-4.1 and Sonnet 5.5
+  agree on agent-or-not for 10 (kappa 0.40); on the 7 in test they agree on all 7.
+- Reading: the review result holds for wrong item IDs and is weaker for misreadings.
+- New Anthropic key added to the environment (funded by Casper); it takes effect in a new
+  session. Runs are now archived per run in `archive/`. `HANDOFF.md` briefs the next session.
+
 ## Open items
 
 1. Finish on the Anthropic key: `scripts/review.py runs/target/s3-target --model

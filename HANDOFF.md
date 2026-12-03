@@ -48,8 +48,9 @@ Start with the steps in `HISTORY.md` under "Starting a session". Then:
    output was lost and the report needs it. About $3.
 4. **Rebuild the five-sample result** from the ten-sample runs by taking the first five
    proposals of each decision. Do not rerun episodes for this.
-5. **Weaker agent (gpt-4.1-mini, `runs/mini/s3-n10-mini`)**: check the run reached 144
-   episodes and finish it if not. Audit it with Sonnet 5.5, the same annotator as every other
+5. **Weaker agent (gpt-4.1-mini, `runs/mini/s3-n10-mini`)**: the run is complete at 144
+   episodes, with OpenAI-model reviews and a provisional gpt-4.1 audit (see the December 3
+   entry in `HISTORY.md`). Audit it with Sonnet 5.5, the same annotator as every other
    run; any `audit-gpt-4.1-*` file there is provisional and only useful for measuring
    agreement between annotators. Then review it (same model and a stronger model), score with
    `scripts/signals.py`, and run the control, verify and feedback replays.
