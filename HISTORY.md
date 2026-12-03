@@ -240,6 +240,20 @@ No model spend on the keys (searches ran inside the session).
 - The scope paragraph (swarm to one agent, memory thread dropped, H1 and H4 dropped) changes
   the research question and needs Shaan's confirmation.
 
+### December 3 (seventh pass): handoff run stopped by OpenAI credits
+
+`configs/r2-mini-sonnet-handoff.yaml` stopped at 58 of 216 episodes (20 of 72 tasks) when
+the OpenAI key ran out of credits. Spend $4.58 ($2.27 OpenAI, $2.31 Anthropic). Session total
+$57.39. The config cap of $16 was not reached. Resume with `--resume`; the remaining 158
+episodes need about $6.20 on the OpenAI key and $6.30 on the Anthropic key, which passes the
+$60 session ceiling and needs approval.
+
+- Partial, not a result: pass rate 0.707 on 58 episodes. Matched against no review +0.017
+  (95% interval -0.167 to +0.190), against Sonnet review with feedback +0.069 (-0.050 to
+  +0.196). 20 tasks cannot separate anything.
+- 30 handoffs in 22 episodes: the supervisor held 21, replaced 6, approved 3.
+- `scripts/inepisode.py` now reports the supervisor's rulings.
+
 ## Open items
 
 1. Shaan rules on the 40 cases in `handoff/bench.html`; score with `scripts/handoff.py

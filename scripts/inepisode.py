@@ -43,7 +43,10 @@ def summary(run: Path) -> dict:
         verdicts[review["verdict"]] += 1
         if review["verdict"] == "sound":
             continue
-        if review["kept"]:
+        handoff = d["extra"].get("handoff")
+        if handoff is not None:  # the supervisor's ruling decided the step, not the agent
+            after[f"supervisor: {handoff['decision']}"] += 1
+        elif review["kept"]:
             after["same call"] += 1
         elif d["chosen_tool"] == "__respond__" or d["chosen_tool"].startswith("read:"):
             after["asks or looks up"] += 1
