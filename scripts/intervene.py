@@ -31,16 +31,13 @@ from pathlib import Path
 from signals import rows_of
 
 from swarm_uncertainty.config import sanitize_no_proxy, use_own_anthropic_key
+from swarm_uncertainty.review import feedback_note
 from swarm_uncertainty.signals import KINDS
 from swarm_uncertainty.trajectory import action_index
 
 VERIFY = (
     "\n\nBefore any call that changes the database, re-read the proposal the customer agreed "
     "to and check every identifier and value in your call against it and against your lookups."
-)
-FEEDBACK = (
-    "\n\nA reviewer looked at the call you were about to make next, {call}, and said: "
-    "{reason} Take this into account in your next step."
 )
 
 
@@ -101,8 +98,7 @@ def main() -> int:
             if review is None or review["review"] == "sound":
                 return None
             d = row["decision"]
-            call = f"{d.chosen_tool}({json.dumps(d.chosen_args)})"
-            return FEEDBACK.format(call=call, reason=review["review_reason"])
+            return feedback_note(d.chosen_tool, d.chosen_args, review["review_reason"])
 
         def replay(row: dict, note: str) -> dict:
             d = row["decision"]

@@ -18,6 +18,7 @@ from swarm_uncertainty.llm import LiteLLMClient, LLMClient
 from swarm_uncertainty.oracle import make_oracle
 from swarm_uncertainty.orchestrator import Orchestrator
 from swarm_uncertainty.records import DecisionRecord
+from swarm_uncertainty.review import LiteLLMReviewer, Reviewer
 from swarm_uncertainty.tasks import gold_actions
 
 USER_TEMPERATURE = 0.0
@@ -38,16 +39,27 @@ class EpisodeResult:
     sample_cost_usd: float
     decisions: int
     escalations: int
+    reviews: int = 0
+    """Calls the reviewer looked at."""
+    interruptions: int = 0
+    """Reviews that did not answer sound, each sent back to the agent."""
+    review_cost_usd: float = 0.0
 
     def to_dict(self) -> dict:
         return asdict(self)
 
 
 def run_episode(
-    cfg: RunConfig, task: Task, trial: int, workers: list[LLMClient] | None = None
+    cfg: RunConfig,
+    task: Task,
+    trial: int,
+    workers: list[LLMClient] | None = None,
+    reviewer: Reviewer | None = None,
 ) -> tuple[EpisodeResult, list[DecisionRecord], SimulationRun]:
     env = registry.get_env_constructor(cfg.domain)()
     workers = workers or [LiteLLMClient(m) for m in cfg.worker_models]
+    if reviewer is None and cfg.review_model:
+        reviewer = LiteLLMReviewer(cfg.review_model)
     task_dict = task.model_dump()
     orchestrator = Orchestrator(
         workers,
@@ -69,6 +81,7 @@ def run_episode(
         llm_args={"temperature": cfg.temperature},
         probe_plans=cfg.plan_probe,
         ask_at_plan=cfg.plan_ask,
+        reviewer=reviewer,
     )
     user = build_user(
         "user_simulator",
@@ -104,5 +117,8 @@ def run_episode(
         sample_cost_usd=orchestrator.usage.cost_usd,
         decisions=len(records),
         escalations=sum(r.escalated for r in records),
+        reviews=agent.reviews,
+        interruptions=agent.interruptions,
+        review_cost_usd=agent.review_cost_usd,
     )
     return result, records, simulation

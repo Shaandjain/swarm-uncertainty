@@ -29,7 +29,13 @@ def outcome_summary(run: Path) -> None:
         by_task[e["task_id"]].append(int(e["reward"] == 1.0))
     trials = min(len(v) for v in by_task.values())
     db = [e["db_reward"] for e in eps if e["db_reward"] is not None]
-    cost = [e["agent_cost_usd"] + e["user_cost_usd"] + e["sample_cost_usd"] for e in eps]
+    cost = [
+        e["agent_cost_usd"]
+        + e["user_cost_usd"]
+        + e["sample_cost_usd"]
+        + e.get("review_cost_usd", 0.0)
+        for e in eps
+    ]
     print(f"{run.name}: {len(eps)} episodes over {len(by_task)} tasks")
     print(f"  reward {sum(e['reward'] for e in eps) / len(eps):.3f}", end="")
     print(f"   db reward {sum(db) / len(db):.3f}" if db else "", end="")

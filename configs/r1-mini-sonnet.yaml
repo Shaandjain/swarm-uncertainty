@@ -1,0 +1,19 @@
+# weaker agent (gpt-4.1-mini), one sample, full episodes: each write or transfer is reviewed by a stronger model before it is sent.
+name: r1-mini-sonnet
+domain: retail
+split: train
+k_workers: 1
+n_samples: 1
+threshold: 0.4
+escalate: false
+oracle: none
+orchestrator_model: gpt-4.1-mini-2025-04-14
+worker_models:
+  - gpt-4.1-mini-2025-04-14
+user_model: gpt-4.1-2025-04-14
+review_model: "claude-sonnet-5-5"
+temperature: 1.0
+trials: 4
+max_escalations_per_task: 3
+spend_cap_usd: 12
+seed: 0

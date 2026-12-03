@@ -52,7 +52,13 @@ def describe(run: Path) -> str:
     cfg = json.loads((run / "config.json").read_text())
     episodes = lines(run / "episodes.jsonl")
     passed = sum(e["reward"] >= 1 for e in episodes) / len(episodes) if episodes else 0.0
-    cost = sum(e["agent_cost_usd"] + e["user_cost_usd"] + e["sample_cost_usd"] for e in episodes)
+    cost = sum(
+        e["agent_cost_usd"]
+        + e["user_cost_usd"]
+        + e["sample_cost_usd"]
+        + e.get("review_cost_usd", 0.0)
+        for e in episodes
+    )
     extras = sorted(
         p.name for p in run.glob("*.jsonl") if p.name not in ("episodes.jsonl", "decisions.jsonl")
     )

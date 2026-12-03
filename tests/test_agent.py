@@ -14,6 +14,7 @@ if RETAIL.exists():
     from swarm_uncertainty.agent import SamplingAgent
     from swarm_uncertainty.llm import FakeLLM
     from swarm_uncertainty.orchestrator import Orchestrator, write_tool_names
+    from swarm_uncertainty.review import FakeReviewer, Review
 
 
 def call(name, **args):
@@ -172,3 +173,73 @@ class TestAskAtPlan:
         agent, worker = self.run(env, monkeypatch, list(self.SPLIT), max_escalations_per_task=0)
         assert step(agent).content == self.PLAN.content
         assert len(worker.calls) == 11
+
+
+class TestReviewInEpisode:
+    CANCEL = call("cancel_pending_order", **CANCEL)
+    OTHER = call("cancel_pending_order", order_id="#W2", reason="no longer needed")
+    CONCERN = "The customer asked about #W2, not #W1."
+
+    def run(self, env, monkeypatch, first, samples, verdicts, **orch):
+        agent, worker = agent_with(env, monkeypatch, first, samples, **{"n_samples": 1, **orch})
+        agent.reviewer = FakeReviewer(verdicts)
+        return agent, worker
+
+    def test_sound_call_is_sent_unchanged(self, env, monkeypatch):
+        agent, worker = self.run(env, monkeypatch, self.CANCEL, [], [Review("sound", cost_usd=0.5)])
+        assert step(agent).tool_calls == self.CANCEL.tool_calls
+        assert worker.calls == []
+        assert (agent.reviews, agent.interruptions, agent.review_cost_usd) == (1, 0, 0.5)
+        assert agent.records[0].extra["review"]["verdict"] == "sound"
+
+    def test_reviewer_sees_policy_conversation_and_call_but_not_the_greeting(
+        self, env, monkeypatch
+    ):
+        agent, _ = self.run(env, monkeypatch, self.CANCEL, [], [Review("sound")])
+        state = agent.get_init_state([reply("Hi! How can I help you today?")])
+        agent.generate_next_message(UserMessage(role="user", content="cancel it"), state)
+        policy, history, reviewed = agent.reviewer.calls[0]
+        assert policy == env.get_policy()
+        assert [m.content for m in history] == ["cancel it"]
+        assert reviewed == 'cancel_pending_order({"order_id": "#W1", "reason": "no longer needed"})'
+
+    def test_concern_goes_back_to_the_agent_and_its_next_step_is_sent(self, env, monkeypatch):
+        agent, worker = self.run(
+            env, monkeypatch, self.CANCEL, [self.OTHER], [Review("wrong", self.CONCERN)]
+        )
+        assert step(agent).tool_calls == self.OTHER.tool_calls
+        system = worker.calls[0][0].messages[0].content
+        assert self.CONCERN in system and '"order_id": "#W1"' in system
+        record = agent.records[0]
+        assert record.chosen_args["order_id"] == "#W2"
+        assert record.extra["review"]["reviewed_args"]["order_id"] == "#W1"
+        assert record.extra["review"]["kept"] is False
+        assert (agent.reviews, agent.interruptions) == (1, 1)
+
+    def test_unsure_also_interrupts_and_the_agent_may_hold(self, env, monkeypatch):
+        ask = reply("Is it #W1 or #W2?")
+        agent, _ = self.run(env, monkeypatch, self.CANCEL, [ask], [Review("unsure", "ambiguous")])
+        assert step(agent).content == ask.content
+        assert agent.records[0].chosen_tool == RESPOND_TOOL
+        assert agent.interruptions == 1
+
+    def test_the_same_call_is_not_reviewed_twice(self, env, monkeypatch):
+        ask = reply("Is it #W1 or #W2?")
+        agent, _ = self.run(env, monkeypatch, self.CANCEL, [ask], [Review("wrong", self.CONCERN)])
+        state = agent.get_init_state()
+        agent.generate_next_message(UserMessage(role="user", content="cancel it"), state)
+        sent, _ = agent.generate_next_message(UserMessage(role="user", content="#W1"), state)
+        assert sent.tool_calls == self.CANCEL.tool_calls
+        assert agent.records[1].extra["review"] == {"verdict": "already_reviewed"}
+        assert (agent.reviews, agent.interruptions) == (1, 1)
+
+    def test_a_majority_reply_is_not_reviewed(self, env, monkeypatch):
+        ask = reply("Can you confirm?")
+        agent, _ = self.run(env, monkeypatch, self.CANCEL, [ask] * 3, [], n_samples=3)
+        assert step(agent).content == ask.content
+        assert agent.reviews == 0 and "review" not in agent.records[0].extra
+
+    def test_no_reviewer_by_default(self, env, monkeypatch):
+        agent, _ = agent_with(env, monkeypatch, self.CANCEL, [], n_samples=1)
+        step(agent)
+        assert agent.reviewer is None and "review" not in agent.records[0].extra

@@ -13,6 +13,12 @@ scored and recorded as a "plan" decision, but the agent's own reply is what gets
 With asking on as well (s4), a plan whose samples disagree (U >= the threshold) is not put to
 the user. The agent is shown the distinct plans its samples made and asked for one question
 that decides between them, and that question is sent instead of the proposal.
+
+With a reviewer, every write or transfer the agent is about to send is reviewed first. If the
+reviewer does not answer "sound", the agent is shown the call and the reviewer's reason and
+its next step is drawn again; that step is sent, whatever it is. This is one interruption.
+The reviewer speaks once about a given call: if the agent makes the same call again later it
+goes through, so the agent keeps the last word and an episode cannot loop.
 """
 
 from __future__ import annotations
@@ -33,6 +39,7 @@ from swarm_uncertainty.orchestrator import (
     write_tool_names,
 )
 from swarm_uncertainty.records import DecisionRecord, DecisionType
+from swarm_uncertainty.review import Reviewer, call_text, feedback_note
 
 CONFIRMATION = "Yes, please go ahead."
 ASK_NOTE = (
@@ -57,6 +64,7 @@ class SamplingAgent(LLMAgent[LLMAgentState]):
         llm_args: dict | None = None,
         probe_plans: bool = False,
         ask_at_plan: bool = False,
+        reviewer: Reviewer | None = None,
     ) -> None:
         super().__init__(tools=tools, domain_policy=domain_policy, llm=llm, llm_args=llm_args)
         self.orchestrator = orchestrator
@@ -67,6 +75,11 @@ class SamplingAgent(LLMAgent[LLMAgentState]):
         self.probe_plans = probe_plans
         self.ask_at_plan = ask_at_plan
         self._asks = 0
+        self.reviewer = reviewer
+        self.reviews = 0
+        self.interruptions = 0
+        self.review_cost_usd = 0.0
+        self._fed_back: set[str] = set()
 
     def _generate_next_message(self, message, state: LLMAgentState) -> AssistantMessage:
         first = super()._generate_next_message(message, state)
@@ -89,8 +102,53 @@ class SamplingAgent(LLMAgent[LLMAgentState]):
             packet, kind, task_id=self.task_id, trial=self.trial, given=given
         )
         self.records.append(decision.record)
+        action = decision.action
+        if self.reviewer is not None:
+            action = self._review(action, state, decision.record)
         # tau2 orders the trajectory by timestamp, so stamp the chosen sample as sent now
-        return decision.action.message.model_copy(update={"timestamp": get_now()})
+        return action.message.model_copy(update={"timestamp": get_now()})
+
+    def _review(self, action: Proposal, state: LLMAgentState, record: DecisionRecord) -> Proposal:
+        """The step to send in place of `action`: `action` itself when the reviewer finds it
+        sound, otherwise the agent's next step once it has read the reviewer's reason."""
+        if action.tool not in self.write_tools | TRANSFER_TOOLS:
+            return action  # the samples' majority was a reply or a lookup: nothing to review
+        if action.key in self._fed_back:
+            record.extra["review"] = {"verdict": "already_reviewed"}
+            return action
+        # state.messages starts with the agent's greeting, which the offline review leaves out
+        review = self.reviewer.review(
+            self.domain_policy, state.messages[1:], call_text(action.message)
+        )
+        self.reviews += 1
+        self.review_cost_usd += review.cost_usd
+        record.extra["review"] = {
+            "model": self.reviewer.model,
+            "verdict": review.verdict,
+            "reason": review.reason,
+            "cost_usd": review.cost_usd,
+        }
+        if not review.flags:
+            return action
+        self.interruptions += 1
+        self._fed_back.add(action.key)
+        note = feedback_note(action.tool, action.args, review.reason)
+        system = [
+            m.model_copy(update={"content": f"{m.content}{note}"}) for m in state.system_messages
+        ]
+        usage = Usage()
+        revised = self._sample(system + state.messages, usage)
+        self.orchestrator.usage.add(usage)
+        record.cost_usd += usage.cost_usd
+        record.extra["review"].update(
+            reviewed_tool=action.tool,
+            reviewed_args=action.args,
+            revised_key=revised.key,
+            kept=revised.key == action.key,
+        )
+        # The record's chosen action is the one that was sent, so labels follow what executed.
+        record.chosen_tool, record.chosen_args = revised.tool, revised.args
+        return revised
 
     def _packet(self, messages: list, tool_choice: str | None = None) -> DecisionPacket:
         return DecisionPacket(

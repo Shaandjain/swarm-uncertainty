@@ -135,11 +135,17 @@ def main() -> int:
                 handle.write(json.dumps(result.to_dict()) + "\n")
             (out / "sims" / f"{task_id}_{trial}.json").write_text(simulation.model_dump_json())
 
-            cost = result.agent_cost_usd + result.user_cost_usd + result.sample_cost_usd
+            cost = (
+                result.agent_cost_usd
+                + result.user_cost_usd
+                + result.sample_cost_usd
+                + result.review_cost_usd
+            )
             spent += cost
             print(
                 f"task {task_id} trial {trial}: reward {result.reward:.0f}, "
-                f"{result.decisions} decisions, {result.escalations} escalated, ${cost:.3f}"
+                f"{result.decisions} decisions, {result.escalations} escalated, "
+                f"{result.interruptions} interrupted, ${cost:.3f}"
             )
             if cfg.spend_cap_usd and spent >= cfg.spend_cap_usd:
                 print(f"spend cap ${cfg.spend_cap_usd} reached, stopping", file=sys.stderr)

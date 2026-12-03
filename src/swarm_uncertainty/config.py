@@ -32,6 +32,9 @@ class RunConfig:
     """Also measure agreement at replies that put a write to the user (shadow only)."""
     plan_ask: bool = False
     """s4: when the plan's samples disagree (U >= threshold), ask the user instead of proposing."""
+    review_model: str = ""
+    """When set, this model reviews each write or transfer before it is sent, and a concern
+    goes back to the agent (see agent.py)."""
     notes: str = ""
     extra: dict = field(default_factory=dict)
 

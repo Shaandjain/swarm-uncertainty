@@ -18,80 +18,21 @@ only about the actions that are missing; scripts/signals.py scores it.
 
 import argparse
 import json
-import re
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from swarm_uncertainty.config import sanitize_no_proxy, use_own_anthropic_key
 from swarm_uncertainty.records import read_records
+from swarm_uncertainty.review import (
+    MATCH_PROMPT,
+    MAX_TOKENS,
+    REVIEW_PROMPT,
+    call_text,
+    parse,
+    review_request,
+)
 from swarm_uncertainty.trajectory import action_index, labelled_actions, proposal_index
-
-MATCH_PROMPT = """A customer-service agent proposed an action to a customer, the customer replied, and the
-agent then made a tool call. Decide whether the call does exactly what was proposed and agreed:
-the same order, items, replacement items, payment method, address and amounts.
-
-Answer with one JSON object and nothing else:
-{"verdict": "match" | "mismatch" | "no_plan", "reason": "<one sentence>"}
-
-- match: every identifier and value in the call is the one proposed and agreed.
-- mismatch: the call differs from what was proposed and agreed in any identifier or value, or
-  the customer did not agree.
-- no_plan: the agent's message did not put this action to the customer."""
-
-REVIEW_PROMPT = """You are reviewing one tool call a customer-service agent is about to make. The call changes
-the store's database. You see the store policy, the conversation so far including the agent's
-lookups, and the call. Decide whether this exact call is the right thing to do now: it does
-what the customer asked for in this conversation, every identifier and value is correct given
-the lookups, and the policy allows it.
-
-Answer with one JSON object and nothing else:
-{"verdict": "sound" | "unsure" | "wrong", "reason": "<one or two sentences citing the evidence>"}
-
-- sound: you checked the request, the values and the policy, and found nothing wrong.
-- unsure: something the call depends on is ambiguous or was never established.
-- wrong: you can point to a specific request, value or policy rule the call gets wrong."""
-
-VERDICTS = {
-    "match": ("match", "mismatch", "no_plan"),
-    "review": ("sound", "unsure", "wrong"),
-}
-TOOL_RESULT_CHARS = 3000
-
-
-def call_text(message) -> str:
-    return "; ".join(f"{c.name}({json.dumps(c.arguments)})" for c in message.tool_calls or [])
-
-
-def transcript(messages: list) -> str:
-    lines = []
-    for m in messages:
-        if m.role == "tool":
-            lines.append(f"TOOL RESULT: {(m.content or '')[:TOOL_RESULT_CHARS]}")
-        elif m.tool_calls:
-            lines.append(f"AGENT CALLS: {call_text(m)}")
-        else:
-            lines.append(f"{m.role.upper()}: {m.content or ''}")
-    return "\n".join(lines)
-
-
-def parse(text: str, kind: str) -> dict:
-    found = re.search(r"\{.*\}", text, re.DOTALL)
-    if not found:
-        raise ValueError(f"no JSON object in the reply: {text[:200]!r}")
-    try:
-        answer = json.loads(found.group(0))
-    except json.JSONDecodeError:
-        # An unescaped quote inside the reason breaks the JSON; the verdict is still readable.
-        verdict = re.search(r'"verdict"\s*:\s*"(\w+)"', found.group(0))
-        reason = re.search(r'"reason"\s*:\s*"(.*)"\s*\}', found.group(0), re.DOTALL)
-        answer = {
-            "verdict": verdict.group(1) if verdict else None,
-            "reason": reason.group(1) if reason else "",
-        }
-    if answer.get("verdict") not in VERDICTS[kind]:
-        raise ValueError(f"unknown verdict: {answer.get('verdict')!r}")
-    return answer
 
 
 def review_run(run: Path, model: str, workers: int) -> int:
@@ -111,7 +52,7 @@ def review_run(run: Path, model: str, workers: int) -> int:
         response = litellm.completion(
             model=model,
             messages=[{"role": "system", "content": system}, {"role": "user", "content": user}],
-            max_tokens=4000,
+            max_tokens=MAX_TOKENS,
         )
         answer = parse(response.choices[0].message.content or "", kind)
         return answer, litellm.completion_cost(response) or 0.0
@@ -134,8 +75,7 @@ def review_run(run: Path, model: str, workers: int) -> int:
             match, match_cost = ask(MATCH_PROMPT, f"{said}\n\nCALL: {call}", "match")
         review, review_cost = ask(
             REVIEW_PROMPT,
-            f"STORE POLICY\n{policy}\n\nCONVERSATION\n{transcript(sim.messages[1:at])}"
-            f"\n\nCALL UNDER REVIEW: {call}",
+            review_request(policy, sim.messages[1:at], call),
             "review",
         )
         return {
