@@ -218,6 +218,28 @@ Spend $3.50 (Anthropic key only). Session total $52.81.
   $13 for 216 episodes, mostly on the OpenAI key).
 - No person has used the bench yet.
 
+### December 3 (sixth pass): literature search and progress report, draft 1
+
+No model spend on the keys (searches ran inside the session).
+
+- Four literature searches, each paper opened and checked: uncertainty estimation, one model
+  checking another, deferral, and the benchmark. What they change:
+  the consistent-error failure is already named for question answering (Tan et al., EMNLP
+  2025); AUROC near 0.6 on tau2-bench retail is what two 2026 papers report for other signals;
+  a second-model reviewer before tool calls on tau2-bench exists (PolicyGuard, Reinforced
+  Agent, both 2026) with a near-flat retail result; feedback resistance is known for question
+  answering (Feedback Friction). Not found in any opened paper: the rate at which a
+  tool-calling agent executes a call its reviewer flagged, a same-model against stronger-model
+  reviewer comparison on this benchmark, or what a stronger model does with a handed-off
+  decision.
+- `report/build_report.py` writes `report/progress-report-draft1.docx`: scope changes since
+  the proposal, related work (39 references), method, results, limits, next steps. Style per
+  Shaan: each section opens with its claim in bold, first person, literature named in the
+  argument. `report/TO_CHECK.md` lists the numbers quoted from other papers that still need
+  checking against the PDFs.
+- The scope paragraph (swarm to one agent, memory thread dropped, H1 and H4 dropped) changes
+  the research question and needs Shaan's confirmation.
+
 ## Open items
 
 1. Shaan rules on the 40 cases in `handoff/bench.html`; score with `scripts/handoff.py
