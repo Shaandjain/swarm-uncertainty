@@ -267,3 +267,22 @@ $60 session ceiling and needs approval.
 5. Review with parts of the context removed, then a second reviewer with a different view.
 6. Pilot 10 tasks of the tau2 banking domain.
 7. Write the progress report.
+
+### December 4 (eighth pass): meeting with Prof. Cohen and report draft 2
+
+No model calls, no spend. Session total stays $57.39.
+
+- Meeting feedback: state one clear research question and show it answered; define the setting
+  and every count on every figure; give each experiment its question, setup, analysis and
+  answer; a self-correction loop must be judged by whether the call it stops on is correct, and
+  in how many rounds, not by whether a right call appeared along the way; compare token cost
+  against the stronger model doing the whole task; self-consistency is enough as the uncertainty
+  measure, and temperature is worth varying. Report due to him December 8.
+- In the meeting the sampling threshold was described as 80%. The figures flag on any
+  disagreement. Draft 2 reports both (table 3): at 7 or fewer of 10 agreeing, sampling flags 4
+  of 19 errors on Haiku and 4 of 31 on the weaker agent.
+- `report/build_report.py` now writes `report/progress-report-draft2.docx` in that structure.
+  Draft 1 is in git history. The loop (Q7) and the cost comparison with the stronger model alone
+  (Q8) are written as planned experiments: neither has been run.
+- `meeting/build_dec4.py` (screenshare document) and `meeting/build_workbook.py`
+  (`meeting/results-dec4.xlsx`, tables and charts by run) were added before the meeting.
