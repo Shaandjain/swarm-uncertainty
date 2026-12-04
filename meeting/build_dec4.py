@@ -64,6 +64,9 @@ def table(rows: list[tuple[str, ...]]) -> None:
                 run.font.bold = i == 0
 
 
+title_style = doc.styles["Title"].element.pPr
+for border in title_style.findall(qn("w:pBdr")):  # the template's blue rule under the title
+    title_style.remove(border)
 doc.add_heading("MIE498: progress and report plan (December 4)", level=0)
 
 h("Where I am")
