@@ -1,6 +1,6 @@
 """Build the progress report as a .docx: uv run --with python-docx python report/build_report.py
 
-Draft 3, in the voice described in report/STYLE.md, with the structure set after the December 4
+Draft 4 (ten pages of body), in the voice described in report/STYLE.md, with the structure set after the December 4
 meeting: a stated research question, a section that
 defines the setting and every count, and one block per experiment (question, setup, result,
 answer). The numbers in the text are the printed output of scripts/signals.py,
@@ -8,9 +8,10 @@ scripts/subsample.py, scripts/intervene.py, scripts/inepisode.py, scripts/trace.
 scripts/handoff.py on the archived runs, and are also in meeting/results-dec4.xlsx. Figures come
 from meeting/nov27_figures.py. Numbers quoted from other papers were read through a fetch tool
 and are listed in report/TO_CHECK.md until checked against the PDFs.
-Writes report/progress-report-draft3.docx.
+Writes report/progress-report-draft4.docx.
 """
 
+import re
 from pathlib import Path
 
 from docx import Document
@@ -60,7 +61,7 @@ def b(text: str) -> None:
     doc.add_paragraph(text, style="List Bullet")
 
 
-def img(name: str, caption: str, width: float = 6.0) -> None:
+def img(name: str, caption: str, width: float = 4.5) -> None:
     doc.add_picture(str(FIGURES / name), width=Inches(width))
     doc.paragraphs[-1].alignment = WD_ALIGN_PARAGRAPH.CENTER
     note = doc.add_paragraph()
@@ -108,45 +109,35 @@ for border in title_style.findall(qn("w:pBdr")):
     title_style.remove(border)
 
 doc.add_heading("When should an agent hand a decision to someone else?", level=0)
-p("MIE498 progress report, draft 3. Shaan Jain. Supervisor: Prof. Eldan Cohen. December 2026.")
+p("MIE498 progress report, draft 4. Shaan Jain. Supervisor: Prof. Eldan Cohen. December 2026.")
 
 h("Summary")
 p(
     "My question is whether the actions a tool-calling agent is about to get wrong can be "
-    "detected before they execute, and who should make the next decision once one is flagged. "
-    "I study a single customer-service agent on the retail tasks of tau2-bench [2], and this "
-    "term I ran six experiments, each of which is written up in section 4 as a question, a "
-    "setup, a result and an answer."
+    "detected before they execute, and who should make the next decision once one is "
+    "flagged. I study one customer-service agent on the retail tasks of tau2-bench [1]."
 )
 p(
-    "I started the term expecting that the hard part would be measuring uncertainty well, and "
-    "that once an error was detected the rest would follow. The data says roughly the "
-    "opposite. Disagreement between ten samples of the agent's next action (the "
-    "self-consistency measure we agreed on) identifies wrong actions only weakly, with an "
-    "AUROC of 0.61 and 0.60 on two agents, and it misses the errors where the agent misreads "
-    "the request or the policy, since the agent misreads the same way in every sample. A "
-    "second model that reads the proposed call catches most of those, 28 of 31 on the weaker "
-    "agent against 10 of 31 for sampling. So detection turned out to be the easier half."
-)
-p(
-    "What did not follow is the fix. When the reviewer's concern is returned to the agent "
-    "inside full episodes, the pass rate moves by +0.032 with a 95% interval from -0.037 to "
-    "+0.102, and part of the reason is that the agent goes on to execute about 40% of the "
-    "wrong calls it was warned about. When I hand the flagged call to a stronger model "
-    "instead, the wrong call mostly disappears, but that model makes the right call only 7% "
-    "of the time and otherwise stops to ask the customer. No whole-episode comparison so far "
-    "has an interval that excludes zero, and I want to be upfront about that."
+    "I started the term expecting that the hard part would be measuring uncertainty, and that "
+    "once an error was detected the rest would follow. The data says roughly the opposite. "
+    "Disagreement between ten samples of the agent's next action identifies wrong actions "
+    "only weakly (AUROC 0.61 and 0.60 on two agents), because when the agent misreads the "
+    "request or the policy it misreads the same way in every sample. A second model that "
+    "reads the proposed call catches most of those, 28 of 31 on the weaker agent against 10 "
+    "of 31 for sampling. What did not follow is the fix. Returning the reviewer's concern to "
+    "the agent moves the pass rate by +0.032 (95% interval -0.037 to +0.102), and handing the "
+    "call to a stronger model removes the wrong call without producing the right one (7% of "
+    "the time). No whole-episode comparison so far has an interval that excludes zero."
 )
 
 h("1. Problem and research question")
 p(
     "During my internship as a forward-deployed engineer, most of the blockers I saw on agent "
     "deployments were not about what the model could do. As the work handed to an agent gets "
-    'more abstract (what used to be "do this narrow task" is now "own this workstream"), '
-    "the question that actually decides whether a team trusts it is when the agent should "
-    "stop and involve someone else. An agent that never asks makes expensive mistakes, and an "
-    "agent that always asks saves nobody any work. The useful one hands over the decisions it "
-    "is likely to get wrong and keeps the rest."
+    'more abstract (what used to be "do this narrow task" is now "own this workstream"), the '
+    "question that actually decides whether a team trusts it is when the agent should stop "
+    "and involve someone else. An agent that never asks makes expensive mistakes, and one "
+    "that always asks saves nobody any work."
 )
 run_in(
     "Research question",
@@ -207,96 +198,52 @@ table(
 )
 h2("1.1 Changes from the proposal")
 p(
-    "My proposal asked how swarms of agents model uncertainty, under three conditions: a swarm "
-    "running alone, a swarm that can escalate to a stronger model, and a swarm that can "
-    "escalate to a human. Three things have changed since then."
-)
-p(
-    "The first is that I now study one agent rather than a swarm. On October 9 Prof. Cohen "
-    "pointed out that a multi-agent setting and human intervention together confound what is "
-    "being measured, because the uncertainty could be each agent's own or it could be about "
-    "what the other agents are doing. A controlled study of 260 agent configurations also "
-    "finds that coordination hurts on sequential, tool-heavy tasks [34], which is what a "
-    "retail conversation is. The second is that I use one definition of uncertainty, "
-    "self-consistency over the agent's own next action (section 3.2). The reviewer in section "
-    "4.3 is not a second definition of uncertainty. It is a different error signal that I "
-    "compare against the first. The third is that the memory thread is dropped, and "
-    "hypotheses H1 (swarms beat single agents) and H4 (memory) go with it."
-)
-p(
-    "The three conditions survive, now for one agent: the agent alone, escalation to a "
-    "stronger model, and escalation to a human. The first is measured, the second is partly "
-    "measured, and the third is built but has not been run."
+    "My proposal asked how swarms of agents model uncertainty, under three conditions: "
+    "alone, escalating to a stronger model, and escalating to a human. I have narrowed it "
+    "to one agent rather than a swarm, because, as Prof. Cohen pointed out on October 9, a "
+    "multi-agent setting and human intervention together confound what is being measured. I "
+    "use one definition of uncertainty, self-consistency over the agent's own next action "
+    "(section 3.2), and the reviewer in section 4.3 is a different error signal that I "
+    "compare against it. The memory thread is dropped, along with hypotheses H1 and H4. Of "
+    "the three conditions, the first is measured, the second is partly measured, and the "
+    "third (the human) is built but has not been run."
 )
 
 h("2. Related work")
 p(
-    "Self-consistency was introduced as a way to improve accuracy by voting over sampled "
-    "reasoning paths [3], and it has since become a standard black-box confidence signal [7]. "
-    "Semantic entropy extends it to free text by grouping answers that mean the same thing "
-    "[4, 5], and SelfCheckGPT applies the same idea to hallucination detection [6]. All of "
-    "these rest on one premise, which [6] states outright: what a model knows it reproduces "
-    "consistently, and what it invents diverges. Tan et al. name the exception. They call it "
-    "a self-consistent error, and they show on question answering that these errors do not "
-    "shrink as models grow and that every detection method they test struggles with them [9]. "
-    "My answer to Q2 is that same failure, in a multi-turn tool-calling agent, with a count "
-    "of how often it happens."
+    "Self-consistency was introduced to improve accuracy by voting over sampled reasoning "
+    "paths [3] and has become a standard black-box confidence signal [7]. Semantic entropy "
+    "[4, 5] and SelfCheckGPT [6] extend it, and all of them rest on one premise: what a model "
+    "knows it reproduces consistently, and what it invents diverges. Tan et al. name the "
+    "exception, the self-consistent error, and show on question answering that it does not "
+    "shrink as models grow [9]. My answer to Q2 is that same failure in a tool-calling agent. "
+    "The published numbers on this benchmark look like mine: AUROCs of 0.58 to 0.60 for "
+    "likelihood, entropy and verbalised confidence [11], and 0.53 to 0.62 for semantic "
+    "entropy [12]."
 )
 p(
-    "The published numbers on agents look like mine. Ye et al. evaluate uncertainty for "
-    "function calling by clustering sampled calls, which is what I do, though on a "
-    "single-step benchmark [10]. On tau2-bench retail itself, Oh et al. report AUROCs of 0.58 "
-    "to 0.60 for likelihood, entropy and verbalised confidence and describe the results as "
-    "close to random [11], and the TRACER paper reports 0.53 to 0.62 for semantic entropy "
-    "[12]. Oh et al. did not run a sampling-based estimator because of its cost. I did, and "
-    "it lands in the same range."
-)
-p(
-    "On whether one model can check another, the literature is fairly consistent that a "
-    "checker helps when it is sounder than the thing it checks. Models are poor at correcting "
-    "their own reasoning without outside feedback [13, 14], a survey of the area concludes "
-    "that self-correction works when the feedback is reliable and external [15], and judges "
-    "share blind spots with models similar to them [16]. Two 2026 papers put a second-model "
-    "reviewer in front of tool calls on tau2-bench [17, 18], so the design itself is not new. "
-    "SABER shows that state-changing calls are where episodes are decided [19], which is why "
-    "I review only those. PolicyGuard's own retail result is nearly flat, 0.596 to 0.605 on "
-    "its strictest metric [17]."
-)
-p(
-    "Detecting an error and getting the model to act on it are separate problems. Jiang et "
-    "al. show that models resist correct, targeted feedback on question answering, most of "
-    "all when they were confident [20], which runs against an older result that correction is "
-    "easy once the error is located [21]. The AI control literature takes a different route "
-    "altogether. When a monitor flags an action, the protocol does not advise the agent. It "
-    "defers to a trusted model, resamples, or audits with scarce human labour [22, 23]."
+    "On whether one model can check another, self-correction works when the feedback is "
+    "reliable and external [15], and judges share blind spots with models similar to them "
+    "[16]. Two 2026 papers put a second-model reviewer in front of tool calls on tau2-bench "
+    "[17, 18], so the design itself is not new, and SABER shows that state-changing calls are "
+    "where episodes are decided [19], which is why I review only those. Detecting an error "
+    "and getting the model to act on it are separate problems, however. Models resist "
+    "correct, targeted feedback, most of all when they were confident [20], and the AI "
+    "control literature avoids advising the agent at all: a flagged action is deferred to a "
+    "trusted model or audited with scarce human labour [22, 23]."
 )
 p(
     "Deferral has a theory, though it was built for a simpler problem. Selective "
     "classification trades coverage (the share of cases a model handles itself) against the "
-    "error on those cases [24, 25]. Learning to defer adds that the value of handing off "
-    "depends on who receives the case [26, 27]. Ren et al. use this to make a robot ask for "
-    "help only when it needs to [28], and model cascades send hard queries to a costlier "
-    "model to save money [38, 39]. All of these assume one prediction with one label, whereas "
-    "an episode here has several irreversible steps and a third option that is neither "
-    "acting nor deferring, which is asking the customer. A recent benchmark measures whether "
-    "agents ask for help at the right time in coding and SQL [29], and the nearest work on "
-    "tau2-bench escalates to a heavier workflow rather than to another decision-maker [30]."
-)
-p(
-    "The benchmark is also noisier than its headline numbers suggest. Its authors measured "
-    "their own user simulator and found errors in 40% of retail conversations, 12% of them "
-    "critical [2]. Two human studies find that the simulated user shifts agent success by up "
-    "to 9 points depending on which model plays it [31], and that simulators are more "
-    "cooperative than people [32]. A corrected task set fixes 28 retail answer keys [19]. "
-    "This is why I separate the agent's errors from the benchmark's, and why every pass-rate "
-    "difference in this report comes with an interval [33]."
-)
-p(
-    "In the papers I opened I did not find a measurement of how often a tool-calling agent "
-    "executes a call its reviewer objected to, a comparison of a same-model and a "
-    "stronger-model reviewer on this benchmark, or a description of what a stronger model "
-    "does with a decision handed to it. I have looked, but I would not claim these do not "
-    "exist."
+    "error on those cases [24, 25], learning to defer adds that the value of handing off "
+    "depends on who receives the case [26, 27], and model cascades send hard queries to a "
+    "costlier model to save money [38, 39]. All of these assume one prediction with one "
+    "label, whereas an episode here has several irreversible steps and a third option, asking "
+    "the customer. The benchmark is also noisy: its authors found errors by their own user "
+    "simulator in 40% of retail conversations [2], which is why every pass-rate difference "
+    "here comes with an interval [33]. In the papers I opened I did not find a measurement of "
+    "how often an agent executes a call its reviewer objected to, or of what a stronger model "
+    "does with a decision handed to it."
 )
 
 h("3. Setting and definitions")
@@ -305,17 +252,13 @@ p(
     "I use the retail domain of tau2-bench (package tau2, data version 1.0.1). In each task a "
     "simulated customer, played by GPT-4.1 following written instructions the agent cannot "
     "see, contacts an online store to cancel, modify, return or exchange an order. The agent "
-    "has the store's written policy and a set of tools. Some tools read the database (look up "
-    "a user, an order, a product) and others write to it (cancel an order, exchange items, "
-    "change an address). An episode is one full conversation, and it passes when the final "
-    "database equals the task's goal state. Each task also comes with an answer key, which "
-    "is the list of write calls, with exact arguments, that a correct agent makes."
-)
-p(
-    "I run two agents. Claude Haiku 5.5 passes 90% of episodes on the training tasks, which "
-    "is good for a deployment and bad for a study of errors, since it leaves very few to look "
-    "at. So I added GPT-4.1 mini, which is weaker (67%) and gives more. Table 1 lists the "
-    "runs. All sampling is at temperature 1.0."
+    "has the store's written policy and a set of tools, some of which read the database and "
+    "some of which write to it. An episode is one full conversation, and it passes when the "
+    "final database equals the task's goal state. Each task also has an answer key, which is "
+    "the list of write calls, with exact arguments, that a correct agent makes. I run two "
+    "agents. Claude Haiku 5.5 passes 90% of episodes on the training tasks, which leaves "
+    "very few errors to study, so I added GPT-4.1 mini, which is weaker (67%). All sampling "
+    "is at temperature 1.0."
 )
 table(
     [
@@ -325,23 +268,23 @@ table(
         (
             "R3",
             "Haiku 5.5, 10 samples",
-            "28 training tasks chosen for errors x 6",
+            "28 chosen training x 6",
             "166",
-            "Q2 to Q4 (more errors)",
+            "Q2 to Q4",
         ),
         ("R5", "GPT-4.1 mini, 10 samples", "72 training x 2", "144", "Q1 to Q4, Q6"),
         ("R6", "GPT-4.1 mini, no review", "72 training x 4", "288", "Q5 baseline"),
-        ("R7", "GPT-4.1 mini, reviewed by GPT-4.1 mini", "72 training x 4", "288", "Q5"),
-        ("R8", "GPT-4.1 mini, reviewed by Sonnet 5.5", "72 training x 3", "216", "Q5"),
+        ("R7", "GPT-4.1 mini, same-model reviewer", "72 training x 4", "288", "Q5"),
+        ("R8", "GPT-4.1 mini, Sonnet 5.5 reviewer", "72 training x 3", "216", "Q5"),
         (
             "R9",
-            "GPT-4.1 mini, flagged calls handed to Sonnet 5.5",
+            "GPT-4.1 mini, handoff to Sonnet 5.5",
             "20 tasks so far",
             "58 of 216",
             "Q6, incomplete",
         ),
     ],
-    (0.45, 2.2, 1.85, 0.8, 1.2),
+    (0.45, 2.6, 1.6, 0.8, 1.05),
 )
 p(
     "Table 1. Runs behind this report. R3 uses tasks picked because an earlier run showed an "
@@ -358,14 +301,9 @@ table(
             "A step at which the agent is about to make a write call or transfer the customer to a human. Read calls and plain replies are not decision points.",
         ),
         (
-            "Sample",
-            "One fresh draw of the agent's next step from the same conversation state. I draw N = 10 at each decision point.",
-        ),
-        (
             "Agreement",
-            "The largest number of samples that make the same call (the same tool with the same arguments), divided by N. If 7 of 10 samples make the same call, agreement is 0.7.",
+            "At each decision point I draw N = 10 fresh samples of the agent's next step. Agreement is the largest number of samples that make the same call (the same tool with the same arguments), divided by N. If 7 of 10 samples make the same call, agreement is 0.7. Uncertainty U is 1 minus agreement.",
         ),
-        ("Uncertainty U", "1 minus agreement. All 10 agree: U = 0. 7 of 10 agree: U = 0.3."),
         (
             "Flag (sampling)",
             "Unless stated, a decision is flagged when any sample disagrees (agreement below 1.0). This is the most sensitive threshold. Section 4.1 also reports stricter ones.",
@@ -392,9 +330,8 @@ table(
         ),
         (
             "Reviewer",
-            "A second model that reads the policy, the conversation and the proposed call, and answers sound, unsure or wrong with a reason. It never sees the answer key. Anything other than sound is a flag.",
+            "A second model that reads the policy, the conversation and the proposed call, and answers sound, unsure or wrong with a reason. It never sees the answer key. Anything other than sound is a flag, and a flag on a right action is a false alarm.",
         ),
-        ("False alarm", "A flag on an action that is right."),
     ],
     (1.35, 5.15),
 )
@@ -406,36 +343,26 @@ p(
 h2("3.3 The three conditions")
 p(
     "In the first condition the agent is alone and its call is executed as proposed. In the "
-    "second, review with feedback, the reviewer reads each write call before it executes, and "
-    "if it flags the call its reason is added to the agent's instructions and the agent's "
-    "next step is drawn again. That step is executed whatever it is, so the agent keeps the "
-    "decision. The reviewer speaks once per call, meaning that this is a single round of "
-    "feedback and not a loop."
-)
-p(
-    "In the third condition, handoff, a flagged call goes to a supervisor that takes the step "
-    "itself. It can approve the call, replace it with another, or hold it and reply to the "
-    "customer instead, and the agent does not keep the decision. I allow at most three "
-    "handoffs per episode. The supervisor in this report is a stronger model. The human "
-    "version of the same condition is built and has not been run."
+    "second, review with feedback, the reviewer reads each write call before it executes, "
+    "and if it flags the call its reason is added to the agent's instructions and the "
+    "agent's next step is drawn again. That step is executed whatever it is, so the agent "
+    "keeps the decision, and this is a single round of feedback and not a loop. In the "
+    "third, handoff, a flagged call goes to a supervisor (here a stronger model) that takes "
+    "the step itself: it can approve the call, replace it, or hold it and reply to the "
+    "customer."
 )
 h2("3.4 Testing an intervention")
 p(
-    "The obvious way to test an intervention is to run full episodes with and without it and "
-    "compare pass rates. The problem is that whole episodes are noisy: two attempts at the "
-    "same task under the same condition disagree on pass or fail 22% of the time, so a small "
-    "effect disappears. Thus I test in two stages. First, at a fixed state, I rebuild the "
-    "conversation up to the moment before a labelled action, apply the intervention, and "
-    "draw the next step 10 times. I compare this with 10 fresh draws from the same state "
-    "with nothing added (the control). Each next step is scored against the answer key as "
-    "the right call, a pause (the agent asks the customer or looks something up), the same "
-    "wrong call, or another call. Second, in full episodes, I compare pass rates on the same "
-    "tasks and attempts and compute a 95% interval by resampling tasks 5,000 times [33]."
-)
-p(
-    "In both stages a call is correct only if it matches the answer key, which neither the "
-    "agent nor the reviewer ever sees. I never count a call as fixed because a model says it "
-    "is."
+    "Whole episodes are noisy: two attempts at the same task under the same condition "
+    "disagree on pass or fail 22% of the time, so a small effect disappears. Thus I test in "
+    "two stages. First, at a fixed state, I rebuild the conversation up to the moment before "
+    "a labelled action, apply the intervention, and draw the next step 10 times, against 10 "
+    "fresh draws with nothing added (the control). Each next step is scored as the right "
+    "call, a pause (the agent asks the customer or looks something up), the same wrong call, "
+    "or another call. Second, in full episodes, I compare pass rates on the same tasks and "
+    "attempts, with a 95% interval from resampling tasks 5,000 times [33]. A call is correct "
+    "only if it matches the answer key, which neither the agent nor the reviewer ever sees. I "
+    "never count a call as fixed because a model says it is."
 )
 
 h("4. Experiments")
@@ -458,6 +385,7 @@ img(
     'agreement that were wrong. "6 of 314" means that 314 actions had all 10 samples agree '
     "and 6 of those were wrong. The right panel repeats this for the plan the agent proposes "
     "to the customer before acting.",
+    3.9,
 )
 run_in(
     "Result",
@@ -470,21 +398,22 @@ table(
     [
         (
             "Flag when",
-            "Haiku: errors flagged",
-            "Haiku: right actions flagged",
-            "Mini: errors flagged",
-            "Mini: right actions flagged",
+            "Haiku: errors",
+            "Haiku: right actions",
+            "Mini: errors",
+            "Mini: right actions",
         ),
         ("Any sample disagrees", "6 of 19", "34 of 613 (6%)", "10 of 31", "13 of 109 (12%)"),
         (
-            "7 or fewer of 10 agree (below 80%)",
+            "7 or fewer agree (below 80%)",
             "4 of 19",
             "11 of 613 (2%)",
             "4 of 31",
             "9 of 109 (8%)",
         ),
         ("5 or fewer of 10 agree", "1 of 19", "0 of 613", "1 of 31", "2 of 109 (2%)"),
-    ]
+    ],
+    (1.9, 0.95, 1.3, 0.95, 1.4),
 )
 p(
     "Table 3. The agent's own errors and right actions flagged at three thresholds. Haiku: "
@@ -541,52 +470,18 @@ run_in(
 run_in(
     "Setup",
     "The same labelled actions. If the problem is a belief shared by every sample, more "
-    "samples from the same agent cannot help, so the check has to come from a reader that "
-    "starts from the policy and the conversation rather than from the agent's own reasoning. "
-    "A reviewer (section 3.2) does this. I fixed its prompt before reading any of its "
-    "answers and did not tune it afterwards. I run it twice, once with the same model as the "
-    "agent and once with a stronger model, Sonnet 5.5, so that the value of a second look "
-    "can be told apart from the value of a better reader.",
-)
-table(
-    [
-        (
-            "Signal",
-            "Haiku: wrong identifiers",
-            "Haiku: misreadings",
-            "Mini: misreadings",
-            "Haiku: false alarms",
-            "Mini: false alarms",
-        ),
-        ("Samples disagree", "6 of 12", "0 of 7", "10 of 31", "34 of 612 (6%)", "13 of 109 (12%)"),
-        (
-            "Review, same model",
-            "12 of 12",
-            "2 of 7",
-            "22 of 31",
-            "38 of 612 (6%)",
-            "31 of 109 (28%)",
-        ),
-        (
-            "Review, Sonnet 5.5",
-            "12 of 12",
-            "6 of 7",
-            "28 of 31",
-            "36 of 612 (6%)",
-            "20 of 109 (18%)",
-        ),
-    ]
-)
-p(
-    "Table 4. Errors caught and right actions flagged by each signal. Same data as Figure 2. "
-    "One of Haiku's 613 right actions has no review and is left out."
+    "samples cannot help, so the check has to come from a reader that starts from the policy "
+    "and the conversation rather than from the agent's own reasoning. A reviewer (section "
+    "3.2) does this, with a prompt I fixed before reading any of its answers. I run it once "
+    "with the same model as the agent and once with a stronger model, Sonnet 5.5, so that the "
+    "value of a second look can be told apart from the value of a better reader.",
 )
 run_in(
     "Result",
     "Both reviewers catch every wrong identifier. On misreadings the stronger reviewer "
     "catches 6 of 7 and 28 of 31, the same-model reviewer 2 of 7 and 22 of 31, and sampling 0 "
     "of 7 and 10 of 31. On the weaker agent both reviewers flag more right actions than "
-    "sampling does.",
+    "sampling does (28% and 18%, against 12%). The counts are in Figure 2.",
 )
 run_in(
     "Answer",
@@ -653,9 +548,9 @@ table(
             "Episodes",
             "Pass rate",
             "Change against no review (95% interval)",
-            "Interruptions per episode",
+            "Flags per episode",
             "Cost per episode",
-            "Cost per passed episode",
+            "Cost per pass",
         ),
         ("No review (R6)", "288", "0.608", "", "", "$0.030", "$0.049"),
         (
@@ -676,41 +571,28 @@ table(
             "$0.058",
             "$0.087",
         ),
-    ]
+    ],
+    (1.6, 0.7, 0.7, 1.75, 0.6, 0.6, 0.55),
 )
 p(
-    "Table 5. Review inside full episodes. An interruption is a flagged call. Cost is API "
+    "Table 4. Review inside full episodes. Cost is API "
     "spend on the agent, the simulated customer and the reviewer."
-)
-img(
-    "dec3-4-episodes.png",
-    "Figure 4. Left: pass rate per condition. Right: change in pass rate against no review on "
-    "matched tasks and attempts, with 95% intervals.",
 )
 run_in(
     "Result",
     "Both intervals include zero, and the stronger reviewer nearly doubles the cost per "
-    "episode. Given that the same reviewer catches 28 of 31 misreadings offline, this was "
-    "not what I expected, so I followed every objection through its stored episode to see "
-    "where the detected errors went. Three things account for most of the gap.",
+    "episode. This was not what I expected, so I followed every objection through its stored "
+    "episode to see where the detected errors went.",
 )
 p(
-    "About half of the failures contain no wrong call at all. Of the 113 failed episodes "
-    "without review, 52 have every call in the answer key, so they fail for some other "
-    "reason (an action the agent never took, for instance) and a reviewer that reads calls "
-    "cannot see them."
-)
-p(
-    "The agent also executes about 40% of the wrong calls the reviewer objects to. The "
-    "stronger reviewer objected to 66 wrong calls. The agent usually paused first, and once "
-    "the pause was over it executed the same call in 27 of the 66, switched to an answer-key "
-    "call in 25 (20 of those episodes passed), and made another wrong call in 7. With the "
-    "same-model reviewer the split is 23, 21 and 9 of 59."
-)
-p(
-    "Finally, the same-model reviewer called 50 of 109 wrong calls sound, where the stronger "
-    "one missed 15 of 81. Objections to right calls, on the other hand, cost turns but not "
-    "passes, since the agent made the right call anyway in 70 of 81 and 26 of 32 cases."
+    "About half of the failures contain no wrong call at all: of the 113 failed episodes "
+    "without review, 52 have every call in the answer key, so a reviewer that reads calls "
+    "cannot see them. The agent also executes about 40% of the wrong calls the reviewer "
+    "objects to. The stronger reviewer objected to 66 wrong calls, and the agent finally "
+    "executed the same call in 27 of them, switched to an answer-key call in 25 (20 of those "
+    "episodes passed), and made another wrong call in 7. Finally, the same-model reviewer "
+    "called 50 of 109 wrong calls sound, where the stronger one missed 15 of 81. Objections "
+    "to right calls cost turns but not passes."
 )
 run_in(
     "Answer",
@@ -736,11 +618,11 @@ run_in(
 )
 img(
     "dec4-1-handoff.png",
-    "Figure 5. The next step at the weaker agent's misreadings, by who decides. Left: the "
+    "Figure 4. The next step at the weaker agent's misreadings, by who decides. Left: the "
     "agent, nothing added. Middle: the agent, shown the reviewer's reason. Right: the "
     "stronger model takes the step. Shares are of 10 samples per state (agent) or 3 "
     "(supervisor).",
-    5.2,
+    3.5,
 )
 run_in(
     "Result",
@@ -753,85 +635,56 @@ run_in(
 run_in(
     "Answer",
     "The stronger model stops the wrong call, but given the decision it mostly declines to "
-    "make one. I did not expect this, and of everything this term it is the result I find "
-    "most interesting. Perhaps the missing information is with the customer and not in the "
-    "transcript, in which case no supervisor who only reads could do better, whether a model "
-    "or a person. I have not tested that. A fixed state also cannot show whether a pause "
-    "ends in a passed task. The full-episode run that would show it (R9) stopped at 58 of "
-    "216 episodes when the API credits ran out, and I do not report its result.",
+    "make one. I did not expect this, and it is the result I find most interesting this term. "
+    "Perhaps the missing information is with the customer and not in the transcript, in which "
+    "case no supervisor who only reads could do better, whether a model or a person. I have "
+    "not tested that. The full-episode run that would show whether a pause ends in a passed "
+    "task (R9) stopped at 58 of 216 episodes when the API credits ran out, and I do not "
+    "report its result.",
 )
 
 h("5. Limitations")
 p(
     "The kinds of error come from a model annotator, and this is the limitation I am least "
     "comfortable with. Two model annotators agree on agent-or-benchmark 76% of the time on "
-    "the weaker agent, with a kappa of 0.17, and I have not hand-labelled a sample yet. If "
-    "the split between wrong identifiers and misreadings is off, sections 4.2 to 4.4 move "
-    "with it."
-)
-p(
-    "The counts are also small. The findings rest on 19 errors from one agent and 31 from "
-    "another, in one domain of one benchmark whose simulated customer is known to err "
-    "[2, 31, 32]. No whole-episode comparison has an interval that excludes zero, and with "
-    "22% disagreement between attempts, 72 tasks cannot detect an effect of a few points."
-)
-p(
-    "The mechanisms themselves are not new. Self-consistent errors [9], shared blind spots "
-    "[16] and resistance to feedback [20] are all established. What I add is their "
-    "measurement in a tool-calling agent, the breakdown by kind of error, and the rate at "
-    "which the agent overrides its reviewer. Lastly, the numbers I quote from other papers "
-    "were read from summaries and still need to be checked against the papers themselves."
+    "the weaker agent, with a kappa of 0.17, and I have not hand-labelled a sample yet. The "
+    "counts are also small: 19 errors from one agent and 31 from another, in one domain of "
+    "one benchmark. No whole-episode comparison has an interval that excludes zero, and "
+    "with 22% disagreement between attempts, 72 tasks cannot detect an effect of a few "
+    "points."
 )
 
 h("6. Plan for the second term")
-p(
-    "The second term tests the two escalation conditions properly. Three experiments come "
-    "first, and the first two follow directly from Prof. Cohen's comments on December 4."
-)
 run_in(
     "Q7, a review loop",
-    "So far the reviewer speaks once. In the loop version the agent proposes a call, the "
-    "reviewer reads it, and if it objects the agent proposes again, up to a fixed number of "
-    "rounds. The loop stops when the reviewer answers sound, when the agent pauses to ask "
-    "the customer, or at the limit. What matters is where the loop stops and not whether a "
-    "right call appeared somewhere along the way, because a reviewer that rejects a right "
-    "call or accepts a wrong one makes the loop stop in the wrong place and the agent would "
-    "have no way of knowing. For the same-model and the stronger reviewer I will report the "
-    "share of loops that stop on an answer-key call, the share that stop on a wrong call, "
-    "the share that never converge, and the rounds used, all scored against the answer key. "
-    "The single-round data already puts bounds on this. Per round, the stronger reviewer "
-    "accepts 3 of 31 misreadings and rejects 18% of right calls, and the same-model reviewer "
-    "accepts 9 of 31 and rejects 28%. So I expect the loop with the stronger reviewer to "
-    "stop on a wrong call roughly one time in ten, and I expect most loops at a misreading "
-    "to end in a pause rather than in a call.",
+    "So far the reviewer speaks once. In the loop version the agent proposes again each "
+    "time the reviewer objects, up to a fixed number of rounds. Following Prof. Cohen's "
+    "comment on December 4, what matters is where the loop stops and not whether a right "
+    "call appeared along the way. I will report the share of loops that stop on an answer- "
+    "key call, on a wrong call, or never converge, and the rounds used. Per round the "
+    "stronger reviewer accepts 3 of 31 misreadings, so I expect its loop to stop on a wrong "
+    "call roughly one time in ten.",
 )
 run_in(
     "Q8, cost against the strong model alone",
     "A weak agent with a strong reviewer is only worth building if it beats the strong model "
     "doing the whole task on cost, on pass rate, or on both. I will add Sonnet 5.5 as the "
-    "agent on the same tasks and report tokens, dollars and pass rate per episode, and "
-    "dollars per passed episode, for five conditions: the weak agent alone, with a "
-    "same-model reviewer, with a strong reviewer, with handoff to the strong model, and the "
-    "strong model alone. Table 5 has the first three.",
+    "agent on the same tasks and report tokens, dollars and pass rate per episode for five "
+    "conditions, of which Table 4 has the first three.",
 )
 run_in(
     "Q9, the human condition",
     "I built a page on which a person rules on 40 flagged calls from run R5 (28 misreadings "
     "and 12 right calls) without seeing which is which, and each ruling is timed. I will "
-    "rule on it first. People who approve an AI's suggestions tend to over-accept them [37], "
-    "so I will not treat the human as an oracle.",
+    "rule on it first.",
 )
 p(
-    "After these I will finish the handoff condition in full episodes (R9) and compare it on "
-    "matched tasks, hand-label a sample of the audit and re-score against the corrected "
-    "answer keys [19], and classify the failures that contain no wrong call. I will also "
-    "test how the temperature of the samples changes agreement at the misreadings, as Prof. "
-    "Cohen suggested. The plot I am working towards is a single risk-coverage curve [24, 25] "
-    "with the error rate on the calls the agent keeps against the share it hands off, for "
-    "each of the three conditions."
+    "After these I will finish the handoff condition in full episodes (R9), hand-label a "
+    "sample of the audit, and vary the temperature of the samples, as Prof. Cohen suggested. "
+    "The plot I am working towards is one risk-coverage curve [24, 25] for the three "
+    "conditions."
 )
 
-h("References")
 REFERENCES = [
     "Yao, Shinn, Razavi, Narasimhan. tau-bench: A Benchmark for Tool-Agent-User Interaction in Real-World Domains. arXiv:2406.12045, 2024.",
     "Barres, Dong, Ray, Si, Narasimhan. tau2-Bench: Evaluating Conversational Agents in a Dual-Control Environment. arXiv:2506.07982, 2025.",
@@ -873,9 +726,38 @@ REFERENCES = [
     "Chen, Zaharia, Zou. FrugalGPT: How to Use Large Language Models While Reducing Cost and Improving Performance. arXiv:2305.05176, 2023.",
     "Aggarwal, Madaan, et al. AutoMix: Automatically Mixing Language Models. NeurIPS 2024. arXiv:2310.12963.",
 ]
-for i, ref in enumerate(REFERENCES, 1):
-    p(f"[{i}] {ref}")
 
-out = HERE / "progress-report-draft3.docx"
+CITATION = re.compile(r"\[(\d+(?:, \d+)*)\]")
+runs = [run for para in doc.paragraphs for run in para.runs]
+runs += [
+    run
+    for t in doc.tables
+    for row in t.rows
+    for cell in row.cells
+    for para in cell.paragraphs
+    for run in para.runs
+]
+order: list[int] = []
+for para in doc.element.body.iter(qn("w:p")):  # document order, tables included
+    for found in CITATION.finditer("".join(node.text or "" for node in para.iter(qn("w:t")))):
+        for number in map(int, found.group(1).split(", ")):
+            if number not in order:
+                order.append(number)
+for run in runs:
+    if not CITATION.search(run.text):
+        continue  # leave runs that hold a picture untouched
+    run.text = CITATION.sub(
+        lambda m: (
+            "[" + ", ".join(str(order.index(int(n)) + 1) for n in m.group(1).split(", ")) + "]"
+        ),
+        run.text,
+    )
+
+doc.add_page_break()
+h("References")
+for i, number in enumerate(order, 1):
+    p(f"[{i}] {REFERENCES[number - 1]}")
+
+out = HERE / "progress-report-draft4.docx"
 doc.save(out)
 print(f"wrote {out}")
