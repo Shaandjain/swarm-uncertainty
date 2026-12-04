@@ -3,7 +3,8 @@ Run: uv run --group plots python meeting/nov27_figures.py
 Needs the audits (scripts/audit.py), reviews (scripts/review.py) and replays
 (scripts/intervene.py) of the train, test, target and weaker-agent runs, and the in-episode
 runs under runs/inepisode. Writes meeting/nov27-*.png (first meeting document) and
-meeting/dec3-*.png (added December 3).
+meeting/dec3-*.png (added December 3) and
+meeting/dec4-*.png (added December 4; needs scripts/handoff.py model on the weaker-agent run).
 """
 
 import json
@@ -282,6 +283,52 @@ def replays_figure() -> None:
     fig.savefig(HERE / "dec3-2-replays.png")
 
 
+def handoff_figure() -> None:
+    """The weaker agent's flagged misreadings: who takes the next step, and what they do."""
+    arms = [
+        ("Nothing added,\nagent decides", replay_rows(MINI, "control", "misreading"), "after"),
+        (
+            "Concern returned,\nagent decides",
+            replay_rows(MINI, f"feedback-{ANNOTATOR}", "misreading"),
+            "after",
+        ),
+    ]
+    with (MINI / f"handoff-{ANNOTATOR}.jsonl").open(encoding="utf-8") as handle:
+        handed = [r for r in map(json.loads, handle) if r["kind"] == "misreading"]
+    arms.append(("Handed over, stronger\nmodel decides", handed, "steps"))
+    parts = {
+        "gold": ("right call", NAVY),
+        "holds": ("asks or looks up", LIGHT),
+        "same wrong": ("the flagged wrong call", RED),
+    }
+    fig, ax = plt.subplots(figsize=(9, 4.8))
+    names = []
+    for i, (label, rows, field) in enumerate(arms):
+        bottom = 0.0
+        for outcome, (name, color) in parts.items():
+            share = sum(r[field].count(outcome) / len(r[field]) for r in rows) / len(rows)
+            ax.bar(i, share, bottom=bottom, color=color, width=0.6, label=name if i == 0 else None)
+            if share >= 0.08:
+                ax.text(
+                    i,
+                    bottom + share / 2,
+                    f"{share:.0%}",
+                    ha="center",
+                    va="center",
+                    color="black" if color == LIGHT else "white",
+                )
+            bottom += share
+        names.append(f"{label}\n({len(rows)} cases)")
+    ax.set_xticks(range(len(arms)), names, fontsize=12)
+    ax.set_ylim(0, 1)
+    ax.yaxis.set_major_formatter(lambda v, _: f"{v:.0%}")
+    ax.set_ylabel("share of next steps per case")
+    ax.legend(loc="center left", bbox_to_anchor=(1.0, 0.5))
+    ax.set_title("gpt-4.1-mini's misreadings: the next step, by who decides")
+    fig.tight_layout()
+    fig.savefig(HERE / "dec4-1-handoff.png")
+
+
 def samples_figure() -> None:
     """Errors and right actions flagged by any disagreement among the first 3, 5 or 10 samples."""
     sizes = (3, 5, 10)
@@ -470,5 +517,7 @@ if __name__ == "__main__":
     kinds_figure()
     replays_figure()
     samples_figure()
+    if (MINI / f"handoff-{ANNOTATOR}.jsonl").exists():
+        handoff_figure()
     if all((RUNS / "inepisode" / name / "episodes.jsonl").exists() for name in EPISODE_ARMS):
         episodes_figure()
