@@ -1,0 +1,21 @@
+# weaker agent (gpt-4.1-mini), one sample, full episodes: each write or transfer is reviewed by a stronger model, and a call it flags is handed to that model, which takes the step itself. not yet run.
+name: r2-mini-sonnet-handoff
+domain: retail
+split: train
+k_workers: 1
+n_samples: 1
+threshold: 0.4
+escalate: false
+oracle: none
+orchestrator_model: gpt-4.1-mini-2025-04-14
+worker_models:
+  - gpt-4.1-mini-2025-04-14
+user_model: gpt-4.1-2025-04-14
+review_model: "claude-sonnet-5-5"
+handoff_model: claude-sonnet-5-5
+max_handoffs: 3
+temperature: 1.0
+trials: 3
+max_escalations_per_task: 3
+spend_cap_usd: 16
+seed: 0

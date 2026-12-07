@@ -8,3 +8,11 @@ __pycache__/
 data/
 runs/
 .env
+
+# documents, notes and generated output stay out of the repo
+meeting/
+report/
+handoff/
+HANDOFF.md
+HISTORY.md
+backup/

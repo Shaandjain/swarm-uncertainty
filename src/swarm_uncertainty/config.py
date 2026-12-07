@@ -32,6 +32,13 @@ class RunConfig:
     """Also measure agreement at replies that put a write to the user (shadow only)."""
     plan_ask: bool = False
     """s4: when the plan's samples disagree (U >= threshold), ask the user instead of proposing."""
+    review_model: str = ""
+    """When set, this model reviews each write or transfer before it is sent, and a concern
+    goes back to the agent (see agent.py)."""
+    handoff_model: str = ""
+    """When set with review_model, a call the reviewer flags is handed to this model, which
+    takes the step itself (see handoff.py)."""
+    max_handoffs: int = 3
     notes: str = ""
     extra: dict = field(default_factory=dict)
 
@@ -46,6 +53,8 @@ class RunConfig:
             raise ValueError("plan_probe supports one worker")
         if self.plan_ask and not self.plan_probe:
             raise ValueError("plan_ask needs plan_probe")
+        if self.handoff_model and not self.review_model:
+            raise ValueError("handoff_model needs review_model")
         if self.escalate and self.oracle == "none":
             raise ValueError("escalate=true needs an oracle")
 

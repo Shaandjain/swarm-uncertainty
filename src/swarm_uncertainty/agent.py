@@ -13,6 +13,18 @@ scored and recorded as a "plan" decision, but the agent's own reply is what gets
 With asking on as well (s4), a plan whose samples disagree (U >= the threshold) is not put to
 the user. The agent is shown the distinct plans its samples made and asked for one question
 that decides between them, and that question is sent instead of the proposal.
+
+With a reviewer, every write or transfer the agent is about to send is reviewed first. If the
+reviewer does not answer "sound", the agent is shown the call and the reviewer's reason and
+its next step is drawn again; that step is sent, whatever it is. This is one interruption.
+The reviewer speaks once about a given call: if the agent makes the same call again later it
+goes through, so the agent keeps the last word and an episode cannot loop.
+
+With a supervisor as well, a call the reviewer flags is handed over instead (handoff.py). The
+supervisor's ruling is carried out, so the agent does not keep the last word: an approved
+call is sent, a replacement is sent in its place, and a held call is not sent at this step.
+Every flagged call is handed over, the same one again included, up to `max_handoffs` in an
+episode; after that the agent's calls go through.
 """
 
 from __future__ import annotations
@@ -20,11 +32,12 @@ from __future__ import annotations
 import json
 
 from tau2.agent.llm_agent import LLMAgent, LLMAgentState
-from tau2.data_model.message import AssistantMessage, UserMessage
+from tau2.data_model.message import AssistantMessage, ToolCall, UserMessage
 from tau2.environment.tool import Tool
 from tau2.utils.utils import get_now
 
 from swarm_uncertainty.actions import RESPOND_TOOL, TRANSFER_TOOLS, Proposal, proposal_from_message
+from swarm_uncertainty.handoff import Case, Ruling, Supervisor, hold_note
 from swarm_uncertainty.llm import DecisionPacket, Usage
 from swarm_uncertainty.orchestrator import (
     Decision,
@@ -33,6 +46,7 @@ from swarm_uncertainty.orchestrator import (
     write_tool_names,
 )
 from swarm_uncertainty.records import DecisionRecord, DecisionType
+from swarm_uncertainty.review import Reviewer, call_text, feedback_note
 
 CONFIRMATION = "Yes, please go ahead."
 ASK_NOTE = (
@@ -57,6 +71,9 @@ class SamplingAgent(LLMAgent[LLMAgentState]):
         llm_args: dict | None = None,
         probe_plans: bool = False,
         ask_at_plan: bool = False,
+        reviewer: Reviewer | None = None,
+        supervisor: Supervisor | None = None,
+        max_handoffs: int = 3,
     ) -> None:
         super().__init__(tools=tools, domain_policy=domain_policy, llm=llm, llm_args=llm_args)
         self.orchestrator = orchestrator
@@ -67,6 +84,15 @@ class SamplingAgent(LLMAgent[LLMAgentState]):
         self.probe_plans = probe_plans
         self.ask_at_plan = ask_at_plan
         self._asks = 0
+        self.reviewer = reviewer
+        self.reviews = 0
+        self.interruptions = 0
+        self.review_cost_usd = 0.0
+        self._fed_back: set[str] = set()
+        self.supervisor = supervisor
+        self.max_handoffs = max_handoffs
+        self.handoffs = 0
+        self.handoff_cost_usd = 0.0
 
     def _generate_next_message(self, message, state: LLMAgentState) -> AssistantMessage:
         first = super()._generate_next_message(message, state)
@@ -89,8 +115,116 @@ class SamplingAgent(LLMAgent[LLMAgentState]):
             packet, kind, task_id=self.task_id, trial=self.trial, given=given
         )
         self.records.append(decision.record)
+        action = decision.action
+        if self.reviewer is not None:
+            action = self._review(action, state, decision.record)
         # tau2 orders the trajectory by timestamp, so stamp the chosen sample as sent now
-        return decision.action.message.model_copy(update={"timestamp": get_now()})
+        return action.message.model_copy(update={"timestamp": get_now()})
+
+    def _review(self, action: Proposal, state: LLMAgentState, record: DecisionRecord) -> Proposal:
+        """The step to send in place of `action`: `action` itself when the reviewer finds it
+        sound, otherwise the agent's next step once it has read the reviewer's reason."""
+        if action.tool not in self.write_tools | TRANSFER_TOOLS:
+            return action  # the samples' majority was a reply or a lookup: nothing to review
+        if self.supervisor is not None and self.handoffs >= self.max_handoffs:
+            record.extra["review"] = {"verdict": "handoffs_used_up"}
+            return action
+        if action.key in self._fed_back:
+            record.extra["review"] = {"verdict": "already_reviewed"}
+            return action
+        # state.messages starts with the agent's greeting, which the offline review leaves out
+        review = self.reviewer.review(
+            self.domain_policy, state.messages[1:], call_text(action.message)
+        )
+        self.reviews += 1
+        self.review_cost_usd += review.cost_usd
+        record.extra["review"] = {
+            "model": self.reviewer.model,
+            "verdict": review.verdict,
+            "reason": review.reason,
+            "cost_usd": review.cost_usd,
+        }
+        if not review.flags:
+            return action
+        self.interruptions += 1
+        if self.supervisor is not None:
+            return self._hand_over(action, state, record, review.reason)
+        self._fed_back.add(action.key)
+        note = feedback_note(action.tool, action.args, review.reason)
+        system = [
+            m.model_copy(update={"content": f"{m.content}{note}"}) for m in state.system_messages
+        ]
+        usage = Usage()
+        revised = self._sample(system + state.messages, usage)
+        self.orchestrator.usage.add(usage)
+        record.cost_usd += usage.cost_usd
+        record.extra["review"].update(
+            reviewed_tool=action.tool,
+            reviewed_args=action.args,
+            revised_key=revised.key,
+            kept=revised.key == action.key,
+        )
+        # The record's chosen action is the one that was sent, so labels follow what executed.
+        record.chosen_tool, record.chosen_args = revised.tool, revised.args
+        return revised
+
+    def _hand_over(
+        self, action: Proposal, state: LLMAgentState, record: DecisionRecord, reason: str
+    ) -> Proposal:
+        """The step the supervisor's ruling on `action` leads to."""
+        case = Case(
+            system=tuple(state.system_messages),
+            messages=tuple(state.messages),
+            tools=tuple(self.tools),
+            write_tools=self.write_tools,
+            tool=action.tool,
+            args=action.args,
+            reason=reason,
+        )
+        ruling = self.supervisor.rule(case)
+        self.handoffs += 1
+        self.handoff_cost_usd += ruling.cost_usd
+        sent = self._carry_out(ruling, action, case, state, record)
+        record.extra["handoff"] = {
+            "supervisor": self.supervisor.name,
+            "decision": ruling.decision,
+            "note": ruling.note,
+            "cost_usd": ruling.cost_usd,
+            "seconds": ruling.seconds,
+            "reviewed_tool": action.tool,
+            "reviewed_args": action.args,
+            "sent_key": sent.key,
+        }
+        record.chosen_tool, record.chosen_args = sent.tool, sent.args
+        return sent
+
+    def _carry_out(
+        self,
+        ruling: Ruling,
+        action: Proposal,
+        case: Case,
+        state: LLMAgentState,
+        record: DecisionRecord,
+    ) -> Proposal:
+        if ruling.message is not None:  # a model supervisor took the step itself
+            return proposal_from_message(ruling.message, self.write_tools, "supervisor")
+        if ruling.decision == "approve":
+            return action
+        if ruling.decision == "replace":
+            call = ToolCall(id="handoff", name=ruling.tool, arguments=ruling.args)
+            message = AssistantMessage(role="assistant", content=None, tool_calls=[call])
+            return proposal_from_message(message, self.write_tools, "supervisor")
+        note = hold_note(case, ruling.note)
+        system = [
+            m.model_copy(update={"content": f"{m.content}{note}"}) for m in state.system_messages
+        ]
+        usage = Usage()
+        step = self._sample(system + state.messages, usage)
+        if step.key == action.key:  # held means held: the agent may only reply at this step
+            step = self._sample(system + state.messages, usage, tool_choice="none")
+        self.orchestrator.usage.add(usage)
+        record.cost_usd += usage.cost_usd
+        return step
 
     def _packet(self, messages: list, tool_choice: str | None = None) -> DecisionPacket:
         return DecisionPacket(
